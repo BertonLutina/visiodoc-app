@@ -88,6 +88,8 @@ export const en: Record<string, string> = {
   "Code SMS": "SMS code",
   "Code de connexion": "Sign-in code",
   "Code de vérification par SMS": "Verification code by SMS",
+  "WhatsApp": "WhatsApp",
+  "Code de vérification par WhatsApp": "Verification code by WhatsApp",
   "Code envoyé au {phone}.": "Code sent to {phone}.",
   "Code envoyé à {email}. Regardez votre boîte mail.": "Code sent to {email}. Check your inbox.",
   "Code invalide ou expiré. Renvoie un nouveau code.": "Invalid or expired code. Request a new code.",

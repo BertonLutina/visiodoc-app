@@ -88,6 +88,8 @@ export const ln: Record<string, string> = {
   "Code SMS": "Code ya SMS",
   "Code de connexion": "Code ya kokota",
   "Code de vérification par SMS": "Code ya bondimi na SMS",
+  "WhatsApp": "WhatsApp",
+  "Code de vérification par WhatsApp": "Code ya bondimi na WhatsApp",
   "Code envoyé au {phone}.": "Code etindami na {phone}.",
   "Code envoyé à {email}. Regardez votre boîte mail.": "Code etindami na {email}. Tala boîte mail na yo.",
   "Code invalide ou expiré. Renvoie un nouveau code.": "Code ezali malamu te to esili. Senga code ya sika.",

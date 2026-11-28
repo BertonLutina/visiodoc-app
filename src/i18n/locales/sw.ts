@@ -88,6 +88,8 @@ export const sw: Record<string, string> = {
   "Code SMS": "Msimbo wa SMS",
   "Code de connexion": "Msimbo wa kuingia",
   "Code de vérification par SMS": "Msimbo wa uthibitisho kwa SMS",
+  "WhatsApp": "WhatsApp",
+  "Code de vérification par WhatsApp": "Msimbo wa uthibitisho kwa WhatsApp",
   "Code envoyé au {phone}.": "Msimbo umetumwa kwa {phone}.",
   "Code envoyé à {email}. Regardez votre boîte mail.": "Msimbo umetumwa kwa {email}. Angalia kikasha chako.",
   "Code invalide ou expiré. Renvoie un nouveau code.": "Msimbo si sahihi au umeisha muda. Omba msimbo mpya.",

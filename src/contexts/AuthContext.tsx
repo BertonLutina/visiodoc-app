@@ -548,6 +548,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await new Promise((r) => setTimeout(r, 400));
       return;
     }
+    // Aucun canal côté client : le webhook `auth-send-sms-hook` envoie le code par WhatsApp (Labelflow)
+    // pour les numéros RDC (+243), voir le Guide d'intégration mobile, étape 8.
     const { error } = await supabase.auth.signInWithOtp({ phone });
     if (error) throw error;
   };

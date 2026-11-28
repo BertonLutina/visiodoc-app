@@ -6,10 +6,13 @@ import { Mail, Smartphone, Lock, ChevronRight } from 'lucide-react-native';
 import { ScreenTitle } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { BrandGlyph } from '@/components/BrandGlyph';
+import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { useT } from '@/i18n';
 
 type Method = {
   icon: typeof Mail;
+  whatsapp?: boolean;
+  params?: Record<string, string>;
   label: string;
   sub: string;
   href: '/(auth)/password-login-provider' | '/(auth)/phone-login';
@@ -17,6 +20,14 @@ type Method = {
 
 const methods: Method[] = [
   { icon: Smartphone, label: 'Numéro de téléphone', sub: 'Code de vérification par SMS', href: '/(auth)/phone-login' },
+  {
+    icon: Smartphone,
+    whatsapp: true,
+    label: 'WhatsApp',
+    sub: 'Code de vérification par WhatsApp',
+    href: '/(auth)/phone-login',
+    params: { channel: 'whatsapp' },
+  },
   { icon: Lock, label: 'Email et mot de passe', sub: 'Connexion classique', href: '/(auth)/password-login-provider' },
 ];
 
@@ -37,12 +48,12 @@ export default function LoginProvider() {
 
         {methods.map((m) => (
           <Pressable
-            key={m.href}
-            onPress={() => router.push({ pathname: m.href, params: { role: 'provider' } })}
+            key={`${m.href}-${m.label}`}
+            onPress={() => router.push({ pathname: m.href, params: { role: 'provider', ...(m.params ?? {}) } })}
             className="flex-row items-center bg-surface border border-line rounded-3xl p-4 mb-3"
           >
             <View className="w-12 h-12 rounded-2xl items-center justify-center mr-3.5 bg-accent-50">
-              <m.icon color={colors.accent} size={22} />
+              {m.whatsapp ? <WhatsAppIcon size={30} /> : <m.icon color={colors.accent} size={22} />}
             </View>
             <View className="flex-1">
               <Text className="font-sans-bold text-ink text-base">{t(m.label)}</Text>

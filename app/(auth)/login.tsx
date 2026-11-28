@@ -6,10 +6,15 @@ import { Mail, Smartphone, Lock, ChevronRight } from 'lucide-react-native';
 import { ScreenTitle } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { BrandLogo } from '@/components/BrandLogo';
+import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { useT } from '@/i18n';
 
 type Method = {
   icon: typeof Mail;
+  /** Remplace l'icône par le logo WhatsApp. */
+  whatsapp?: boolean;
+  /** Paramètres de la route (ex. canal du code). */
+  params?: Record<string, string>;
   label: string;
   sub: string;
   href: '/(auth)/password-login' | '/(auth)/magic-link' | '/(auth)/phone-login';
@@ -22,6 +27,15 @@ const methods: Method[] = [
     label: 'Numéro de téléphone',
     sub: 'Code de vérification par SMS',
     href: '/(auth)/phone-login',
+    tint: 'bg-sand',
+  },
+  {
+    icon: Smartphone,
+    whatsapp: true,
+    label: 'WhatsApp',
+    sub: 'Code de vérification par WhatsApp',
+    href: '/(auth)/phone-login',
+    params: { channel: 'whatsapp' },
     tint: 'bg-sand',
   },
   {
@@ -57,12 +71,12 @@ export default function LoginPatient() {
 
         {methods.map((m) => (
           <Pressable
-            key={m.href}
-            onPress={() => router.push(m.href)}
+            key={`${m.href}-${m.label}`}
+            onPress={() => router.push(m.params ? { pathname: m.href, params: m.params } : m.href)}
             className="flex-row items-center bg-surface border border-line rounded-3xl p-4 mb-3"
           >
             <View className={`w-12 h-12 rounded-2xl items-center justify-center mr-3.5 ${m.tint}`}>
-              <m.icon color={colors.ink} size={22} />
+              {m.whatsapp ? <WhatsAppIcon size={30} /> : <m.icon color={colors.ink} size={22} />}
             </View>
             <View className="flex-1">
               <Text className="font-sans-bold text-ink text-base">{t(m.label)}</Text>
