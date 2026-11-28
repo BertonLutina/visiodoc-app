@@ -94,7 +94,20 @@ if (!result.has_new) {
 
 const ghToken = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
-if (ghToken && repo) {
+if (process.env.ISSUE_OUT_PATH) {
+  // Mode workflow : ce job n'a pas le droit d'ecrire des issues. Le contenu est
+  // ecrit dans un fichier, un job separe (issues: write) le publie.
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(
+    process.env.ISSUE_OUT_PATH,
+    JSON.stringify({
+      title: `[Digest sécurité mobile] ${gravite} — ${branch} (${commitSha}) — ${today}`,
+      body: bodyFr,
+      labels: ["security-digest", gravite === "Bloquant" ? "priority-high" : "priority-normal"],
+    }),
+  );
+  console.log("Contenu de l'issue ecrit dans " + process.env.ISSUE_OUT_PATH + " (creation par le job de publication).");
+} else if (ghToken && repo) {
   const title = `[Digest sécurité mobile] ${gravite} — ${branch} (${commitSha}) — ${today}`;
   const ghRes = await fetch(`https://api.github.com/repos/${repo}/issues`, {
     method: "POST",

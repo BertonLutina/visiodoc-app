@@ -19,6 +19,10 @@ name: Security Digest mobile (synthèse Claude)
 #   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 # S'il en manque, le workflow le dit clairement et se termine proprement (vert).
 #
+# Deux jobs : `analyse` (lecture seule, exécute npm audit, semgrep et les scripts
+# du dépôt) puis `publication` (contents: write + issues: write, n'exécute AUCUN
+# code du dépôt : seulement git, gh et jq, résultat récupéré par artefact).
+#
 # État précédent conservé sur la branche orpheline `security-digest-state`,
 # créée automatiquement au premier run si elle n'existe pas. Jamais de commit
 # automatique sur dev/main.
@@ -34,17 +38,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 jobs:
-  digest:
+  analyse:
     strategy:
       fail-fast: false
       matrix:
         branch: [dev, main]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       HAS_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     steps:
@@ -61,6 +66,7 @@ jobs:
         with:
           ref: ${{ matrix.branch }}
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Setup Node
         if: env.HAS_ANTHROPIC == 'true'
@@ -83,20 +89,22 @@ jobs:
       - name: Semgrep (SAST sur app/ et src/)
         if: env.HAS_ANTHROPIC == 'true'
         run: |
-          pip install semgrep
+          pip install semgrep==1.187.0
           semgrep --config p/typescript --config p/react --config p/secrets --json --output semgrep.json app/ src/ || true
 
-      - name: Récupérer l'état précédent (création de la branche orpheline si absente)
+      - name: Récupérer l'état précédent (lecture seule, vide si la branche n'existe pas encore)
         if: env.HAS_ANTHROPIC == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git ls-remote --exit-code --heads origin security-digest-state >/dev/null 2>&1; then
-            git fetch --depth=1 origin security-digest-state
-            git worktree add --detach digest-state FETCH_HEAD
+          mkdir -p digest-state
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git init -q digest-state-repo
+          git -C digest-state-repo remote add origin "https://github.com/${{ github.repository }}.git"
+          if git -C digest-state-repo -c http.extraheader="$AUTH" fetch --depth=1 origin security-digest-state 2>/dev/null; then
+            git -C digest-state-repo show "FETCH_HEAD:state-${{ matrix.branch }}.json" > "digest-state/state-${{ matrix.branch }}.json" 2>/dev/null || rm -f "digest-state/state-${{ matrix.branch }}.json"
           else
-            echo "Branche security-digest-state absente : création (orpheline)."
-            git worktree add --detach digest-state
-            git -C digest-state checkout --orphan security-digest-state
-            git -C digest-state rm -rf --quiet . || true
+            echo "Branche security-digest-state absente : premier run."
           fi
 
       - name: Synthèse (appel API Claude)
@@ -111,36 +119,96 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node scripts/security-digest/synthesize.mjs > synthesis.json
 
-      - name: Publication (Notion à chaque run, issue GitHub seulement si nouveauté)
+      - name: Publication Notion et Telegram (l'issue GitHub est créée par le job suivant)
         if: env.HAS_ANTHROPIC == 'true'
         env:
           BRANCH: ${{ matrix.branch }}
           COMMIT_SHA: ${{ github.sha }}
           NOTION_API_TOKEN: ${{ secrets.NOTION_API_TOKEN }}
           NOTION_DATA_SOURCE_ID: ${{ secrets.NOTION_DATA_SOURCE_ID }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ISSUE_OUT_PATH: issue.json
         run: node scripts/security-digest/publish.mjs < synthesis.json
 
-      - name: Sauvegarder le nouvel état (branche security-digest-state)
+      - name: Préparer l'artefact
         if: env.HAS_ANTHROPIC == 'true'
         run: |
-          if [ ! -s new-state.json ]; then
+          mkdir -p out
+          for f in new-state.json issue.json; do [ -s "$f" ] && cp "$f" out/ || true; done
+
+      - name: Envoyer l'artefact
+        if: env.HAS_ANTHROPIC == 'true'
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: digest-${{ matrix.branch }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 3
+
+  publication:
+    needs: analyse
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    # Ce job n'installe rien et n'exécute aucun code du dépôt (pas de checkout) :
+    # seulement git, gh et jq, sur des fichiers venus des artefacts.
+    steps:
+      - name: Récupérer les artefacts
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          pattern: digest-*
+          path: artefacts
+
+      - name: Créer les issues GitHub (seulement s'il y a du nouveau)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          for d in artefacts/digest-*; do
+            [ -s "$d/issue.json" ] || continue
+            title=$(jq -r '.title' "$d/issue.json")
+            jq -r '.body' "$d/issue.json" > "$d/body.md"
+            args=()
+            for l in $(jq -r '.labels[]' "$d/issue.json"); do args+=(--label "$l"); done
+            gh issue create --repo "${{ github.repository }}" --title "$title" --body-file "$d/body.md" "${args[@]}" || echo "::warning::Création de l'issue en échec pour $d"
+          done
+
+      - name: Sauvegarder le nouvel état (branche security-digest-state)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          states=(artefacts/digest-*/new-state.json)
+          if [ ${#states[@]} -eq 0 ]; then
             echo "::warning::Pas de nouvel état (synthèse absente ou en échec), état non mis à jour."
             exit 0
           fi
-          git config --global user.name "security-digest-bot"
-          git config --global user.email "noreply@visiodoc.online"
-          cp new-state.json "digest-state/state-${{ matrix.branch }}.json"
-          cd digest-state
-          git add "state-${{ matrix.branch }}.json"
-          git commit -m "chore(security-digest): état mobile ${{ matrix.branch }} @ ${{ github.sha }}" || { echo "rien à committer"; exit 0; }
-          # Les deux jobs de la matrice poussent sur la même branche : réessais.
+          WORK="$PWD"
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git init -q state-repo
+          cd state-repo
+          git config user.name "security-digest-bot"
+          git config user.email "noreply@visiodoc.online"
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          if git -c http.extraheader="$AUTH" fetch --depth=1 origin security-digest-state 2>/dev/null; then
+            git checkout -q -B security-digest-state FETCH_HEAD
+          else
+            echo "Branche security-digest-state absente : création (orpheline)."
+            git checkout -q --orphan security-digest-state
+          fi
+          for s in "${states[@]}"; do
+            b=$(basename "$(dirname "$s")"); b=${b#digest-}
+            cp "$WORK/$s" "state-$b.json"
+            git add "state-$b.json"
+          done
+          git commit -m "chore(security-digest): état mobile @ ${{ github.sha }}" || { echo "rien à committer"; exit 0; }
           for i in 1 2 3; do
-            git push origin HEAD:refs/heads/security-digest-state && exit 0
-            git fetch origin security-digest-state && git rebase FETCH_HEAD || true
+            git -c http.extraheader="$AUTH" push origin HEAD:refs/heads/security-digest-state && exit 0
+            git -c http.extraheader="$AUTH" fetch origin security-digest-state && git rebase FETCH_HEAD || true
             sleep $((i * 3))
           done
           echo "::warning::Push de l'état en échec après 3 essais."

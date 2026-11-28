@@ -33,11 +33,8 @@ jobs:
           cache: "yarn"
 
       # Node 22 requis (des dependances transitives, ex. @oclif/plugin-autocomplete, exigent >=22).
-      # TODO : passer en `yarn install --frozen-lockfile` des que yarn.lock
-      # aura ete regenere et committe (il n'est pas synchronise avec
-      # package.json, un install strict echouerait pour l'instant).
       - name: Installer les dependances
-        run: yarn install --non-interactive
+        run: yarn install --frozen-lockfile --non-interactive
 
       - name: TypeScript
         run: npx tsc --noEmit
