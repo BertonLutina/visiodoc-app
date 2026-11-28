@@ -2,6 +2,7 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import { appEnv } from '@/config/appEnv';
 import { configurationProblem } from '@/config/configurationProblem';
+import { supabaseTargetProblem } from '@/config/supabaseTarget';
 import { syncServerClock } from '@/utils/serverClock';
 import { secureSessionStorage } from './secureSessionStorage';
 
@@ -12,13 +13,21 @@ const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
  * Build `uat` / `production` sans URL ou sans clé : `null` en développement local (`__DEV__`, Jest),
  * où les données mock restent permises. Affiché en écran bloquant par `app/_layout.tsx`.
  */
-export const supabaseConfigurationProblem: string | null =
-  typeof __DEV__ !== 'undefined' && __DEV__
-    ? null
-    : configurationProblem({ url: supabaseUrl, anonKey: supabaseAnonKey, appEnv: appEnv() });
+const isLocalDev = typeof __DEV__ !== 'undefined' && __DEV__;
 
-if (supabaseConfigurationProblem && !process.env.JEST_WORKER_ID) {
-  console.error(supabaseConfigurationProblem);
+// Mauvais projet Supabase pour ce profil de build (ex. build preview avec l'URL Pro) : écran bloquant en
+// development / uat ; en production, journal d'erreur seul (voir `supabaseTarget.ts`).
+const targetProblem = supabaseTargetProblem({ url: supabaseUrl, anonKey: supabaseAnonKey, appEnv: appEnv() });
+
+export const supabaseConfigurationProblem: string | null =
+  (isLocalDev
+    ? null
+    : configurationProblem({ url: supabaseUrl, anonKey: supabaseAnonKey, appEnv: appEnv() })) ??
+  (targetProblem?.blocking ? targetProblem.message : null);
+
+if (!process.env.JEST_WORKER_ID) {
+  if (supabaseConfigurationProblem) console.error(supabaseConfigurationProblem);
+  else if (targetProblem) console.error(targetProblem.message);
 }
 
 // En Phase 1 (frontend seul) le client peut être absent : les écrans utilisent
