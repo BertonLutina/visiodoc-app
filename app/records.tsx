@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { getMedicalRecords } from '@/services/patientApi';
 import { listPatientChildren } from '@/services/childrenApi';
+import { listMyRecordConsents, type ConsentState } from '@/services/medicalRecordConsent';
 import { belongsToPerson, personScope, type PersonKey } from '@/utils/recordPerson';
 import { RECORD_KIND_META, RECORD_KINDS } from '@/services/medicalRecordTaxonomy';
 import type { MedicalRecordKind } from '@/types';
@@ -27,6 +28,15 @@ export default function MedicalRecords() {
     () => getMedicalRecords(uid, personScope(person)),
     [uid, lang, person],
   );
+
+  // « Qui peut lire mon dossier » : lecture seule, le consentement est créé par le serveur à la réservation.
+  const { data: consents } = useAsync(() => listMyRecordConsents(uid, t('Praticien')), [uid, lang]);
+  const consentLabel: Record<ConsentState, string> = {
+    granted: t('Accès accordé'),
+    revoked: t('Accès retiré'),
+    expired: t('Accès expiré'),
+    pending: t('En attente'),
+  };
 
   const filters = useMemo(
     () => [
@@ -99,6 +109,24 @@ export default function MedicalRecords() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 12 }}>
+        {person === 'self' && (consents ?? []).length > 0 ? (
+          <Card className="mb-4">
+            <Text className="font-sans-bold text-ink">{t('Qui peut lire mon dossier')}</Text>
+            <Text className="font-sans text-xs text-muted mt-0.5 mb-2">
+              {t("L'accès est accordé automatiquement au praticien que vous réservez.")}
+            </Text>
+            {(consents ?? []).map((c) => (
+              <View key={c.id} className="flex-row items-center justify-between py-1.5">
+                <Text className="font-sans text-ink flex-1 mr-3" numberOfLines={1}>{c.doctorName}</Text>
+                <Text
+                  className={`font-sans-semibold text-xs ${c.state === 'granted' ? 'text-primary' : 'text-muted'}`}
+                >
+                  {consentLabel[c.state]}
+                </Text>
+              </View>
+            ))}
+          </Card>
+        ) : null}
         {list.map((r) => {
           const meta = RECORD_KIND_META[r.kind];
           return (
