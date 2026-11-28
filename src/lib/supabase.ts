@@ -15,15 +15,15 @@ const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
  */
 const isLocalDev = typeof __DEV__ !== 'undefined' && __DEV__;
 
-// Mauvais projet Supabase pour ce profil de build (ex. build preview avec l'URL Pro) : écran bloquant en
-// development / uat ; en production, journal d'erreur seul (voir `supabaseTarget.ts`).
+// Mauvais projet Supabase pour ce profil de build (ex. build preview avec l'URL Pro) : écran bloquant dans tous
+// les environnements, production comprise. En Metro local (__DEV__) sans EXPO_PUBLIC_APP_ENV, simple journal.
 const targetProblem = supabaseTargetProblem({ url: supabaseUrl, anonKey: supabaseAnonKey, appEnv: appEnv() });
 
 export const supabaseConfigurationProblem: string | null =
   (isLocalDev
     ? null
     : configurationProblem({ url: supabaseUrl, anonKey: supabaseAnonKey, appEnv: appEnv() })) ??
-  (targetProblem?.blocking ? targetProblem.message : null);
+  (targetProblem && (!isLocalDev || process.env.EXPO_PUBLIC_APP_ENV) ? targetProblem.message : null);
 
 if (!process.env.JEST_WORKER_ID) {
   if (supabaseConfigurationProblem) console.error(supabaseConfigurationProblem);

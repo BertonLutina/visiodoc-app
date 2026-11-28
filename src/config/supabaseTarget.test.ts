@@ -45,29 +45,28 @@ describe('supabaseTarget', () => {
 
   it('uat avec URL Pro : bloquant', () => {
     const problem = supabaseTargetProblem({ url: PRO_URL, appEnv: 'uat' });
-    expect(problem?.blocking).toBe(true);
+    expect(problem).not.toBeNull();
     expect(problem?.message).toContain(PRO_PROJECT_REF);
     expect(problem?.message).toContain(UAT_PROJECT_REF);
   });
 
   it('development avec URL Pro : bloquant', () => {
-    expect(supabaseTargetProblem({ url: PRO_URL, appEnv: 'development' })?.blocking).toBe(true);
+    expect(supabaseTargetProblem({ url: PRO_URL, appEnv: 'development' })?.message).toContain('Configuration incohérente');
   });
 
-  it('production avec URL UAT : journal seul, non bloquant', () => {
+  it('production avec URL UAT : bloquant aussi', () => {
     const problem = supabaseTargetProblem({ url: UAT_URL, appEnv: 'production' });
     expect(problem).not.toBeNull();
-    expect(problem?.blocking).toBe(false);
   });
 
   it("clé d'un autre projet que l'URL : incohérence, sans jamais citer la clé", () => {
     const key = fakeKey(UAT_PROJECT_REF);
     const problem = supabaseTargetProblem({ url: PRO_URL, anonKey: key, appEnv: 'production' });
-    expect(problem?.blocking).toBe(false);
+    expect(problem).not.toBeNull();
     expect(problem?.message).not.toContain(key);
   });
 
   it("URL qui n'est pas un projet Supabase : incohérence", () => {
-    expect(supabaseTargetProblem({ url: 'https://example.com', appEnv: 'uat' })?.blocking).toBe(true);
+    expect(supabaseTargetProblem({ url: 'https://example.com', appEnv: 'uat' })?.message).toContain('Configuration incohérente');
   });
 });

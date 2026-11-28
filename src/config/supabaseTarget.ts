@@ -8,11 +8,7 @@ export const PRO_PROJECT_REF = 'cftqxuxhsellvquidpxr';
 export const expectedProjectRef = (appEnv: AppEnv): string =>
   appEnv === 'production' ? PRO_PROJECT_REF : UAT_PROJECT_REF;
 
-export type SupabaseTargetProblem = {
-  message: string;
-  /** `true` : écran bloquant (development / uat). `false` : journal d'erreur seul (production). */
-  blocking: boolean;
-};
+export type SupabaseTargetProblem = { message: string };
 
 type TargetInput = { url?: string; anonKey?: string; appEnv: AppEnv };
 
@@ -56,31 +52,26 @@ export function projectRefFromKey(key: string | undefined): string | null {
  * pour l'environnement du build. Renvoie `null` si tout est cohérent ou si l'URL est absente (c'est alors
  * `configurationProblem` qui parle). Les messages ne contiennent que des références de projet, jamais la clé.
  *
- * Comportement : development / uat => `blocking` (écran d'erreur) ; production => journal d'erreur seul,
- * pour ne pas rendre l'app inutilisable sur une simple erreur de variable, sans jamais être silencieux.
+ * Toute incohérence est bloquante, production comprise (décision de Chris) : l'appelant affiche un écran d'erreur.
  */
 export function supabaseTargetProblem({ url, anonKey, appEnv }: TargetInput): SupabaseTargetProblem | null {
   const urlRef = projectRefFromUrl(url);
   const expected = expectedProjectRef(appEnv);
-  const blocking = appEnv !== 'production';
   const target = appEnv === 'production' ? 'Pro' : 'UAT';
 
   if (url && url.trim() !== '' && urlRef === null) {
     return {
-      blocking,
       message: `Configuration incohérente : EXPO_PUBLIC_SUPABASE_URL n'a pas la forme https://<projet>.supabase.co (build ${appEnv}).`,
     };
   }
   if (urlRef !== null && urlRef !== expected) {
     return {
-      blocking,
       message: `Configuration incohérente : le build ${appEnv} doit viser le projet ${target} (${expected}) mais EXPO_PUBLIC_SUPABASE_URL vise ${urlRef}. Corrigez la variable EAS de ce profil.`,
     };
   }
   const keyRef = projectRefFromKey(anonKey);
   if (keyRef !== null && urlRef !== null && keyRef !== urlRef) {
     return {
-      blocking,
       message: `Configuration incohérente : la clé anonyme appartient au projet ${keyRef} alors que l'URL vise ${urlRef} (build ${appEnv}). Corrigez EXPO_PUBLIC_SUPABASE_ANON_KEY dans les variables EAS de ce profil.`,
     };
   }

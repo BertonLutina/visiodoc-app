@@ -53,6 +53,6 @@ Code de sortie : `0` aucune fuite, `1` au moins une fuite (liste en fin de rappo
 |---|---|---|
 | `development` | UAT `pslypdfjmjetjhtpzwip` | Écran d'erreur bloquant + `console.error` |
 | `uat` | UAT `pslypdfjmjetjhtpzwip` | Écran d'erreur bloquant + `console.error` |
-| `production` (ou valeur absente) | Pro `cftqxuxhsellvquidpxr` | `console.error` seul, l'app démarre |
+| `production` (ou valeur absente) | Pro `cftqxuxhsellvquidpxr` | Écran d'erreur bloquant + `console.error` |
 
 Les messages ne contiennent que des références de projet, jamais la clé.
