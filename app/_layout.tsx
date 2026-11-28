@@ -1,5 +1,5 @@
 import '../global.css';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -27,6 +27,9 @@ import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { colors } from '@/theme/colors';
 import { supabaseConfigurationProblem } from '@/lib/supabase';
 import { noteUserActivity } from '@/services/sessionLimits';
+import { checkMinVersion } from '@/services/minVersion';
+import { UpdateRequired } from '@/components/UpdateRequired';
+import type { MinVersionDecision } from '@/utils/appVersion';
 
 /** Contenu de l'app, sous AuthProvider : écran de verrou tant que la biométrie n'est pas validée. */
 function AppShell() {
@@ -34,6 +37,17 @@ function AppShell() {
   useBiometricOffer();
   usePushNotifications();
 
+  // Version minimale supportée : lue une fois au démarrage ; une panne ne bloque jamais l'app.
+  const [minVersion, setMinVersion] = useState<MinVersionDecision>({ required: false, storeUrl: null });
+  useEffect(() => {
+    let active = true;
+    checkMinVersion().then((d) => active && setMinVersion(d));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (minVersion.required) return <UpdateRequired storeUrl={minVersion.storeUrl} />;
   if (locked) return <BiometricLock />;
 
   return (
@@ -50,6 +64,7 @@ function AppShell() {
       <Stack.Screen name="provider/consultation-report/[id]" />
       <Stack.Screen name="provider/specializations" />
       <Stack.Screen name="provider/subscription" />
+      <Stack.Screen name="provider/documents" />
       <Stack.Screen name="legal/[doc]" />
       <Stack.Screen name="provider/wallet-recharge" />
       <Stack.Screen name="call/[room]" options={{ presentation: 'fullScreenModal' }} />

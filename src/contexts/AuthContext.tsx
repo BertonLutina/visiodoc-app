@@ -34,6 +34,7 @@ import { legalServerErrorMessage } from '@/services/legal';
 import { completePhoneIdentity, type PhoneIdentityInput } from '@/services/patientIdentity';
 import { isSessionExpiry, onSessionExpired, reportSessionExpiry, triggerSessionExpired } from '@/services/sessionExpiry';
 import { sessionClock } from '@/services/sessionLimits';
+import { sendProviderDocsOnce } from '@/services/providerDocsWhatsapp';
 import { createSessionExpiryTracker } from '@/services/sessionExpiryTracker';
 import { COUNTRIES } from '@/config/countries';
 import { currentPatient } from '@/data/mock';
@@ -576,9 +577,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // l'étape e-mail + mot de passe est obligatoire pour un compte créé par téléphone.
         const profile = await resolveOtpProfile(data.user);
         awaitingCredentialsRef.current = data.user?.id ?? null;
+        // Prestataire inscrit par téléphone (sans e-mail) : la liste des documents part par WhatsApp, en tâche de fond.
+        if (profile.role === 'provider') sendProviderDocsOnce(profile.id);
         return { user: profile, needsLoginCredentials: true };
       }
-      return { user: await finishOtp(data.user, undefined, 'phone_otp'), needsLoginCredentials: false };
+      const finished = await finishOtp(data.user, undefined, 'phone_otp');
+      if (finished.role === 'provider') sendProviderDocsOnce(finished.id);
+      return { user: finished, needsLoginCredentials: false };
     } finally {
       setLoading(false);
     }

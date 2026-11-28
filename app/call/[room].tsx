@@ -1,3 +1,4 @@
+import { noteUserActivity } from '@/services/sessionLimits';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -119,6 +120,16 @@ export default function VideoCall() {
     const timer = setTimeout(retry, delay + 1000);
     return () => clearTimeout(timer);
   }, [opensAt, retry]);
+
+  // Appel en cours = utilisateur actif : sans cela, la limite d'1 h d'inactivité (sessionLimits.ts) déconnecterait
+  // quelqu'un au milieu d'une consultation de plus d'une heure sans toucher l'écran. La limite de 12 h reste appliquée.
+  const callLive = phase.kind === 'ready';
+  useEffect(() => {
+    if (!callLive) return;
+    noteUserActivity();
+    const timer = setInterval(noteUserActivity, 60_000);
+    return () => clearInterval(timer);
+  }, [callLive]);
 
   // Trace de l'appel (table video_sessions, comme le web) et notification du patient, prestataire seulement,
   // best effort, une seule fois par ouverture de la salle.
