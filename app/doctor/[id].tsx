@@ -137,34 +137,8 @@ export default function DoctorProfile() {
 
   const doBook = async () => {
     if (!doctor || !activeSlot || doctor.fee === null || !doctor.currencyCode || hideCommercial) return;
-    if (supabaseConfigured && doctor.currencyCode === 'CDF') {
-      setBooking(true);
-      try {
-        const created = await bookConsultation({
-          patientId: user?.id ?? 'patient-1',
-          doctorId: doctor.id,
-          scheduledAt: activeSlot.start.toISOString(),
-          duration: Math.round((activeSlot.end.getTime() - activeSlot.start.getTime()) / 60000),
-          type,
-          fee: doctor.fee,
-          currencyCode: doctor.currencyCode,
-        });
-        setMmConsultationId(created.id);
-      } catch (e: any) {
-        if (e instanceof SlotUnavailableError) {
-          Alert.alert(t('Créneau indisponible'), e.message);
-          setTime(null);
-          reloadDay();
-          reloadMonth();
-        } else {
-          Alert.alert(t('Erreur'), e?.message ?? t('Impossible de réserver ce créneau.'));
-        }
-      } finally {
-        setBooking(false);
-      }
-      return;
-    }
-    // Widget non configuré OU devise inconnue : on ne crée pas de consultation impayable (avant l'insert).
+    // « Pour moi » / « pour mon enfant » : résolu AVANT toute branche de paiement, sinon la réservation Mobile Money
+    // (CDF) partirait au nom du parent même quand un enfant est choisi.
     const target = resolveBookingTarget({ bookingFor, childId, providerAcceptsChildren: doctor.acceptsChildren });
     if (!target.ok) {
       Alert.alert(
@@ -186,6 +160,43 @@ export default function DoctorProfile() {
       }
       toRecord = measurementsToRecord({ weightKg: w, heightCm: h }, knownMeasurements);
     }
+    if (supabaseConfigured && doctor.currencyCode === 'CDF') {
+      setBooking(true);
+      try {
+        if (target.childId && toRecord) {
+          try {
+            await recordChildMeasurement(target.childId, toRecord.weightKg, toRecord.heightCm, null);
+          } catch (mErr) {
+            // Les mesures sont facultatives : un échec ne bloque pas la réservation.
+            console.warn('[enfants] mesure non enregistrée', (mErr as { code?: unknown } | null)?.code ?? 'inconnue');
+          }
+        }
+        const created = await bookConsultation({
+          patientId: user?.id ?? 'patient-1',
+          doctorId: doctor.id,
+          scheduledAt: activeSlot.start.toISOString(),
+          duration: Math.round((activeSlot.end.getTime() - activeSlot.start.getTime()) / 60000),
+          type,
+          fee: doctor.fee,
+          currencyCode: doctor.currencyCode,
+          childId: target.childId,
+        });
+        setMmConsultationId(created.id);
+      } catch (e: any) {
+        if (e instanceof SlotUnavailableError) {
+          Alert.alert(t('Créneau indisponible'), e.message);
+          setTime(null);
+          reloadDay();
+          reloadMonth();
+        } else {
+          Alert.alert(t('Erreur'), e?.message ?? t('Impossible de réserver ce créneau.'));
+        }
+      } finally {
+        setBooking(false);
+      }
+      return;
+    }
+    // Widget non configuré OU devise inconnue : on ne crée pas de consultation impayable (avant l'insert).
     if (supabaseConfigured && !paymentWidgetPreflight(doctor.currencyCode).ok) {
       Alert.alert(t('Paiement indisponible.'), t("Le paiement n'est pas disponible pour le moment. Réessaie plus tard."));
       return;
@@ -272,7 +283,7 @@ export default function DoctorProfile() {
           <Pressable onPress={() => router.back()} className="p-1 mr-2">
             <ChevronLeft color={colors.ink} size={26} />
           </Pressable>
-          <Text className="font-sans-bold text-lg text-ink">{t('Profil du prestataire')}</Text>
+          <Text className="font-sans-bold text-lg text-ink">{t('Profil du praticien')}</Text>
         </View>
         <View className="flex-1 items-center justify-center px-8">
           {doctorLoading ? (
@@ -280,7 +291,7 @@ export default function DoctorProfile() {
           ) : (
             <>
               <Text className="font-sans text-muted text-center mb-4">
-                {doctorError ?? t('Prestataire introuvable.')}
+                {doctorError ?? t('Praticien introuvable.')}
               </Text>
               <Button label={t('Réessayer')} variant="outline" onPress={reloadDoctor} />
             </>
@@ -296,7 +307,7 @@ export default function DoctorProfile() {
         <Pressable onPress={() => router.back()} className="p-1 mr-2">
           <ChevronLeft color={colors.ink} size={26} />
         </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Profil du prestataire')}</Text>
+        <Text className="font-sans-bold text-lg text-ink">{t('Profil du praticien')}</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>

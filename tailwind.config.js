@@ -2,6 +2,9 @@
 module.exports = {
   content: ['./app/**/*.{js,jsx,ts,tsx}', './src/**/*.{js,jsx,ts,tsx}'],
   presets: [require('nativewind/preset')],
+  // L'app est toujours en thème clair (aucune classe `dark:`, userInterfaceStyle « light »). Avec le mode « media »
+  // par défaut, NativeWind lève sur le web « Cannot manually set color scheme, as dark mode is type 'media' ».
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
