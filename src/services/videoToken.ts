@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { translate } from '@/i18n/core';
+import { localDayTimeLabel } from '@/utils/localMoment';
 import { readHttpError } from '@/utils/authError';
 import { reportSessionExpiry } from './sessionExpiry';
 
@@ -7,10 +8,12 @@ import { reportSessionExpiry } from './sessionExpiry';
  * Visio : contrat `get-video-token` (guide, étape 6 et [MOB-0612-3]).
  *   POST /functions/v1/get-video-token  { roomId }   Authorization: Bearer <session>  (functions.invoke)
  *   200 { success: true, data: { provider, mode, serverUrl, roomName, jwt } }
- *   403 { success: false, code: 'room_not_open_yet' | 'room_closed' | 'consultation_cancelled', opensAt, error }
+ *   403 { success: false, code: 'room_not_open_yet' | 'room_closed' | 'consultation_cancelled' | 'provider_start_window_over',
+ *       opensAt, error }
  *   403 { success: false, error: 'Accès à cette salle refusé' }     401 { success: false, error: 'Non authentifié' }
  * L'identité (nom, e-mail pseudonyme, rôle modérateur / participant) est construite PAR LE SERVEUR : le corps ne
- * contient QUE `roomId`. La fenêtre (ouverture 15 min avant, fermeture 30 min après la fin) est appliquée côté
+ * contient QUE `roomId`. La fenêtre (ouverture à l'heure prévue EXACTE, médecin : 15 min pour lancer l'appel sinon
+ * `provider_start_window_over` ([MOB-1611-1]), fermeture 30 min après la fin) est appliquée côté
  * serveur : le client n'en déduit aucun refus, il relaie les codes 403.
  * ---------------------------------------------------------------------------------------------- */
 
@@ -24,7 +27,13 @@ export function videoJoinBody(roomId: string): { roomId: string } {
   return { roomId };
 }
 
-export type VideoFailureKind = 'too_early' | 'closed' | 'cancelled' | 'denied' | 'unauthenticated';
+export type VideoFailureKind =
+  | 'too_early'
+  | 'closed'
+  | 'cancelled'
+  | 'start_window_over'
+  | 'denied'
+  | 'unauthenticated';
 
 export type VideoFailure = {
   kind: VideoFailureKind;
@@ -32,16 +41,6 @@ export type VideoFailure = {
   /** Instant d'ouverture de la salle (ISO), seulement pour `too_early` avec un `opensAt` valide. */
   opensAt: string | null;
 };
-
-/** Heure locale de l'appareil, `HH:MM` sur 24 h (zéro-complétée) ; `null` si la date est absente ou invalide. */
-function localHhMm(iso: string | null | undefined): string | null {
-  if (typeof iso !== 'string' || !iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  const hh = String(date.getHours()).padStart(2, '0');
-  const mm = String(date.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
-}
 
 /** Refus du serveur (401 / 403) → type, message affichable et instant d'ouverture éventuel. */
 export function videoFailure(
@@ -53,13 +52,13 @@ export function videoFailure(
   }
   switch (body?.code) {
     case 'room_not_open_yet': {
-      const time = localHhMm(body.opensAt);
-      if (!time) {
+      const when = localDayTimeLabel(body.opensAt);
+      if (!when) {
         return { kind: 'too_early', message: translate("La consultation n'est pas encore ouverte"), opensAt: null };
       }
       return {
         kind: 'too_early',
-        message: translate("La consultation n'est pas encore ouverte (la salle ouvre à {time})", { time }),
+        message: translate("La consultation n'est pas encore ouverte (la salle ouvre {when})", { when }),
         opensAt: body.opensAt as string,
       };
     }
@@ -67,6 +66,14 @@ export function videoFailure(
       return { kind: 'closed', message: translate('La salle de cette consultation est fermée'), opensAt: null };
     case 'consultation_cancelled':
       return { kind: 'cancelled', message: translate('Cette consultation est annulée ou manquée'), opensAt: null };
+    case 'provider_start_window_over':
+      return {
+        kind: 'start_window_over',
+        message: translate(
+          "Le délai de 15 minutes pour lancer l'appel est dépassé : la consultation est annulée (médecin absent) et le patient est remboursé en avoir.",
+        ),
+        opensAt: null,
+      };
     default:
       return { kind: 'denied', message: translate('Accès à cette salle refusé'), opensAt: null };
   }
@@ -99,8 +106,19 @@ export function buildRoomUrl({ serverUrl, roomName, jwt }: VideoSession): string
  * Jitsi, jamais envoyé au serveur) pour ne pas afficher la page « ouvrir dans l'application » des navigateurs mobiles.
  * Non vérifié sur appareil.
  */
-export function buildRoomWebViewUrl(session: VideoSession): string {
-  return `${buildRoomUrl(session)}#config.disableDeepLinking=true`;
+export function buildRoomWebViewUrl(session: VideoSession, displayName?: string | null): string {
+  // Pas d'écran « saisis ton nom » de Jitsi : l'utilisateur est connu (retour de Chris, test du 19/11).
+  const parts = [
+    'config.disableDeepLinking=true',
+    'config.prejoinConfig.enabled=false',
+    'config.prejoinPageEnabled=false',
+    // Caméra et micro actifs dès l'entrée, sans réglage par l'utilisateur (retour de Chris, 19/11).
+    'config.startWithAudioMuted=false',
+    'config.startWithVideoMuted=false',
+  ];
+  const name = displayName?.trim();
+  if (name) parts.push(`userInfo.displayName=${encodeURIComponent(JSON.stringify(name))}`);
+  return `${buildRoomUrl(session)}#${parts.join('&')}`;
 }
 
 const httpsHost = (url: string): string | null => {

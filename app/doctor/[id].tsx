@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Video, MessageCircle, Phone, CalendarX } from 'lucide-react-native';
 import { Avatar, Button, SectionTitle, Stars } from '@/components/ui';
@@ -12,13 +12,28 @@ import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabaseConfigured } from '@/lib/supabase';
 import { useAsync } from '@/hooks/useAsync';
+import { BookingForSelector } from '@/components/BookingForSelector';
+import {
+  ChildBookingError,
+  childErrorMessage,
+  getLatestChildMeasurements,
+  listPatientChildren,
+  parseMeasurementInput,
+  recordChildMeasurement,
+  validateMeasurements,
+} from '@/services/childrenApi';
+import { effectiveBookingFor, measurementsToRecord, resolveBookingTarget, type BookingFor } from '@/utils/bookingFor';
 import {
   bookAndPayConsultation,
+  bookConsultation,
   getConsultationById,
   getDoctor,
+  payExistingConsultation,
   shouldHideCommercialInfo,
+  BookingRejectedError,
   SlotUnavailableError,
 } from '@/services/patientApi';
+import { MobileMoneyModal } from '@/components/MobileMoneyModal';
 import { PaymentConfirmationError } from '@/services/paymentAttempt';
 import { createOpenPaymentWidget, paymentWidgetPreflight } from '@/services/paymentWidget';
 import { createBusyLock } from '@/utils/busyLock';
@@ -60,6 +75,35 @@ export default function DoctorProfile() {
   const [time, setTime] = useState<string | null>(null);
   const [type, setType] = useState<ConsultationType>('video');
   const [booking, setBooking] = useState(false);
+  const [mmConsultationId, setMmConsultationId] = useState<string | null>(null);
+
+  // « Pour moi » / « Pour mon enfant » : `child_id` n'est envoyé que pour un enfant.
+  const [bookingForRaw, setBookingFor] = useState<BookingFor>('self');
+  const [childId, setChildId] = useState<string | null>(null);
+  const [weight, setWeight] = useState('');
+  const [height, setHeight] = useState('');
+  const bookingFor = effectiveBookingFor(bookingForRaw, doctor?.acceptsChildren);
+  const childrenReq = useAsync(() => (signedIn ? listPatientChildren() : Promise.resolve([])), [signedIn]);
+  const childList = childrenReq.data ?? [];
+  useFocusEffect(
+    React.useCallback(() => {
+      childrenReq.reload();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+  const measurementsReq = useAsync(
+    () => (bookingFor === 'child' && childId ? getLatestChildMeasurements(childId) : Promise.resolve(null)),
+    [bookingFor, childId],
+  );
+  const knownMeasurements = measurementsReq.data ?? null;
+  useEffect(() => {
+    // Préremplissage avec les dernières mesures connues (modifiables).
+    setWeight(knownMeasurements?.weightKg != null ? String(knownMeasurements.weightKg) : '');
+    setHeight(knownMeasurements?.heightCm != null ? String(knownMeasurements.heightCm) : '');
+  }, [knownMeasurements, childId]);
+  useEffect(() => {
+    if (bookingFor === 'child' && !childId && childList.length > 0) setChildId(childList[0].id);
+  }, [bookingFor, childId, childList]);
 
   const {
     data: monthStatus,
@@ -93,6 +137,65 @@ export default function DoctorProfile() {
 
   const doBook = async () => {
     if (!doctor || !activeSlot || doctor.fee === null || !doctor.currencyCode || hideCommercial) return;
+    // « Pour moi » / « pour mon enfant » : résolu AVANT toute branche de paiement, sinon la réservation Mobile Money
+    // (CDF) partirait au nom du parent même quand un enfant est choisi.
+    const target = resolveBookingTarget({ bookingFor, childId, providerAcceptsChildren: doctor.acceptsChildren });
+    if (!target.ok) {
+      Alert.alert(
+        t('Réservation impossible'),
+        target.reason === 'child_required'
+          ? t('Veuillez sélectionner ou ajouter un enfant pour continuer.')
+          : childErrorMessage('provider_does_not_accept_children'),
+      );
+      return;
+    }
+    // Mesures facultatives : enregistrées (RPC) seulement si elles ont changé, avant la réservation.
+    let toRecord: { weightKg: number | null; heightCm: number | null } | null = null;
+    if (target.childId) {
+      const w = parseMeasurementInput(weight);
+      const h = parseMeasurementInput(height);
+      if (Number.isNaN(w) || Number.isNaN(h) || validateMeasurements(w, h, { required: false })) {
+        Alert.alert(t('Réservation impossible'), childErrorMessage('measurement_out_of_range'));
+        return;
+      }
+      toRecord = measurementsToRecord({ weightKg: w, heightCm: h }, knownMeasurements);
+    }
+    if (supabaseConfigured && doctor.currencyCode === 'CDF') {
+      setBooking(true);
+      try {
+        if (target.childId && toRecord) {
+          try {
+            await recordChildMeasurement(target.childId, toRecord.weightKg, toRecord.heightCm, null);
+          } catch (mErr) {
+            // Les mesures sont facultatives : un échec ne bloque pas la réservation.
+            console.warn('[enfants] mesure non enregistrée', (mErr as { code?: unknown } | null)?.code ?? 'inconnue');
+          }
+        }
+        const created = await bookConsultation({
+          patientId: user?.id ?? 'patient-1',
+          doctorId: doctor.id,
+          scheduledAt: activeSlot.start.toISOString(),
+          duration: Math.round((activeSlot.end.getTime() - activeSlot.start.getTime()) / 60000),
+          type,
+          fee: doctor.fee,
+          currencyCode: doctor.currencyCode,
+          childId: target.childId,
+        });
+        setMmConsultationId(created.id);
+      } catch (e: any) {
+        if (e instanceof SlotUnavailableError) {
+          Alert.alert(t('Créneau indisponible'), e.message);
+          setTime(null);
+          reloadDay();
+          reloadMonth();
+        } else {
+          Alert.alert(t('Erreur'), e?.message ?? t('Impossible de réserver ce créneau.'));
+        }
+      } finally {
+        setBooking(false);
+      }
+      return;
+    }
     // Widget non configuré OU devise inconnue : on ne crée pas de consultation impayable (avant l'insert).
     if (supabaseConfigured && !paymentWidgetPreflight(doctor.currencyCode).ok) {
       Alert.alert(t('Paiement indisponible.'), t("Le paiement n'est pas disponible pour le moment. Réessaie plus tard."));
@@ -100,6 +203,14 @@ export default function DoctorProfile() {
     }
     setBooking(true);
     try {
+      if (target.childId && toRecord) {
+        try {
+          await recordChildMeasurement(target.childId, toRecord.weightKg, toRecord.heightCm, null);
+        } catch (mErr) {
+          // Les mesures sont facultatives : un échec ne bloque pas la réservation.
+          console.warn('[enfants] mesure non enregistrée', (mErr as { code?: unknown } | null)?.code ?? 'inconnue');
+        }
+      }
       // insert pending_payment → register-payment-attempt → widget → confirm-consultation-payment
       const result = await bookAndPayConsultation(
         {
@@ -110,6 +221,7 @@ export default function DoctorProfile() {
           type,
           fee: doctor.fee,
           currencyCode: doctor.currencyCode,
+          childId: target.childId,
         },
         createOpenPaymentWidget({
           amount: doctor.fee,
@@ -150,7 +262,10 @@ export default function DoctorProfile() {
         Alert.alert(t('Paiement non démarré'), e.message);
         router.replace('/(patient)/appointments');
       } else {
-        Alert.alert(t('Réservation impossible'), e?.message ?? t('Réessayez plus tard.'));
+        Alert.alert(
+          t('Réservation impossible'),
+          e instanceof ChildBookingError || e instanceof BookingRejectedError ? e.message : childErrorMessage(e),
+        );
       }
     } finally {
       setBooking(false);
@@ -168,7 +283,7 @@ export default function DoctorProfile() {
           <Pressable onPress={() => router.back()} className="p-1 mr-2">
             <ChevronLeft color={colors.ink} size={26} />
           </Pressable>
-          <Text className="font-sans-bold text-lg text-ink">{t('Profil médecin')}</Text>
+          <Text className="font-sans-bold text-lg text-ink">{t('Profil du praticien')}</Text>
         </View>
         <View className="flex-1 items-center justify-center px-8">
           {doctorLoading ? (
@@ -176,7 +291,7 @@ export default function DoctorProfile() {
           ) : (
             <>
               <Text className="font-sans text-muted text-center mb-4">
-                {doctorError ?? t('Médecin introuvable.')}
+                {doctorError ?? t('Praticien introuvable.')}
               </Text>
               <Button label={t('Réessayer')} variant="outline" onPress={reloadDoctor} />
             </>
@@ -192,7 +307,7 @@ export default function DoctorProfile() {
         <Pressable onPress={() => router.back()} className="p-1 mr-2">
           <ChevronLeft color={colors.ink} size={26} />
         </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Profil médecin')}</Text>
+        <Text className="font-sans-bold text-lg text-ink">{t('Profil du praticien')}</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
@@ -334,6 +449,25 @@ export default function DoctorProfile() {
               })}
             </View>
 
+            {signedIn ? (
+              <>
+                <SectionTitle>{t('Pour qui ?')}</SectionTitle>
+                <BookingForSelector
+                  providerAcceptsChildren={doctor.acceptsChildren === true}
+                  bookingFor={bookingFor}
+                  onChangeBookingFor={setBookingFor}
+                  children={childList}
+                  selectedChildId={childId}
+                  onSelectChild={setChildId}
+                  measurements={knownMeasurements}
+                  weight={weight}
+                  height={height}
+                  onChangeWeight={setWeight}
+                  onChangeHeight={setHeight}
+                />
+              </>
+            ) : null}
+
             <Button
               label={
                 activeSlot && selectedDate
@@ -351,6 +485,63 @@ export default function DoctorProfile() {
           </>
         )}
       </ScrollView>
+
+      <MobileMoneyModal
+        visible={mmConsultationId !== null}
+        target={mmConsultationId ? { kind: 'consultation', consultationId: mmConsultationId } : null}
+        userPhone={user?.phone}
+        amountLabel={feeText ?? undefined}
+        onClose={() => setMmConsultationId(null)}
+        onPaid={async () => {
+          const idPaid = mmConsultationId;
+          setMmConsultationId(null);
+          if (idPaid) {
+            const reread = await getConsultationById(idPaid).catch(() => null);
+            if (reread && reread.awaitingPayment) {
+              Alert.alert(
+                t('Paiement en cours de confirmation'),
+                t("Ton paiement est en cours de confirmation. Vérifie tes rendez-vous dans quelques instants."),
+              );
+            }
+          }
+          router.replace('/(patient)/appointments');
+        }}
+        onSwitchToCard={() => {
+          const idPay = mmConsultationId;
+          setMmConsultationId(null);
+          if (!idPay || !doctor || doctor.fee === null || !doctor.currencyCode) return;
+          void bookLock.run(async () => {
+            const check = paymentWidgetPreflight(doctor.currencyCode!);
+            if (!check.ok) {
+              Alert.alert(t('Paiement indisponible.'), t("Le paiement n'est pas disponible pour le moment. Réessaie plus tard."));
+              return;
+            }
+            setBooking(true);
+            try {
+              const r = await payExistingConsultation(
+                idPay,
+                createOpenPaymentWidget({
+                  amount: doctor.fee!,
+                  currency: doctor.currencyCode!,
+                  customerId: user?.id ?? '',
+                  customerName: user ? `${user.firstName} ${user.lastName}` : '',
+                  customerEmail: user?.email ?? '',
+                  payItemName: t('Consultation'),
+                }),
+              );
+              if (r.status === 'confirmed') {
+                router.replace('/(patient)/appointments');
+              } else if (r.status === 'dismissed') {
+                showDismissedPaymentPrompt(idPay, r.reason, t);
+              }
+            } catch (e: any) {
+              Alert.alert(t('Erreur'), e?.message ?? t('Impossible de démarrer le paiement.'));
+            } finally {
+              setBooking(false);
+            }
+          });
+        }}
+      />
     </SafeAreaView>
   );
 }

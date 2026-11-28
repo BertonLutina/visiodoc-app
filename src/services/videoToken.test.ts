@@ -81,26 +81,25 @@ describe('videoFailure', () => {
   it('maps 403 room_not_open_yet to the guide message with the local HH:MM of opensAt', () => {
     expect(videoFailure(403, { code: 'room_not_open_yet', opensAt: LOCAL_0905 })).toEqual({
       kind: 'too_early',
-      message: "La consultation n'est pas encore ouverte (la salle ouvre à 09:05)",
+      message: "La consultation n'est pas encore ouverte (la salle ouvre dimanche 08/11 à 9h05)",
       opensAt: LOCAL_0905,
     });
   });
 
   it('zero-pads the hours and minutes and uses a 24h clock', () => {
     expect(videoFailure(403, { code: 'room_not_open_yet', opensAt: LOCAL_2307 }).message).toBe(
-      "La consultation n'est pas encore ouverte (la salle ouvre à 23:07)",
+      "La consultation n'est pas encore ouverte (la salle ouvre dimanche 08/11 à 23h07)",
     );
     expect(videoFailure(403, { code: 'room_not_open_yet', opensAt: LOCAL_MIDNIGHT }).message).toBe(
-      "La consultation n'est pas encore ouverte (la salle ouvre à 00:00)",
+      "La consultation n'est pas encore ouverte (la salle ouvre lundi 09/11 à 0h00)",
     );
   });
 
   it('formats the guide example (2026-11-08T13:45:00.000Z) in the device local time', () => {
     const d = new Date('2026-11-08T13:45:00.000Z');
-    const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
     expect(videoFailure(403, { code: 'room_not_open_yet', opensAt: '2026-11-08T13:45:00.000Z' }).message).toBe(
-      `La consultation n'est pas encore ouverte (la salle ouvre à ${hh}:${mm})`,
+      `La consultation n'est pas encore ouverte (la salle ouvre dimanche 08/11 à ${d.getHours()}h${mm})`,
     );
   });
 
@@ -129,6 +128,15 @@ describe('videoFailure', () => {
     expect(videoFailure(403, { code: 'consultation_cancelled', opensAt: null })).toEqual({
       kind: 'cancelled',
       message: 'Cette consultation est annulée ou manquée',
+      opensAt: null,
+    });
+  });
+
+  it('maps 403 provider_start_window_over (médecin absent après 15 min) with a clear message, no technical error', () => {
+    expect(videoFailure(403, { code: 'provider_start_window_over', error: 'x' })).toEqual({
+      kind: 'start_window_over',
+      message:
+        "Le délai de 15 minutes pour lancer l'appel est dépassé : la consultation est annulée (médecin absent) et le patient est remboursé en avoir.",
       opensAt: null,
     });
   });
@@ -190,10 +198,23 @@ describe('buildRoomUrl', () => {
 describe('buildRoomWebViewUrl', () => {
   it('is the contract URL plus a client-side fragment that skips the "open in the app" page', () => {
     const url = buildRoomWebViewUrl(OK_PAYLOAD.data);
-    expect(url).toBe(`${buildRoomUrl(OK_PAYLOAD.data)}#config.disableDeepLinking=true`);
+    expect(url).toBe(
+      `${buildRoomUrl(OK_PAYLOAD.data)}#config.disableDeepLinking=true&config.prejoinConfig.enabled=false&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`,
+    );
     // le fragment n'est jamais envoyé au serveur : la requête reste `${serverUrl}/${roomName}?jwt=${jwt}`
     expect(url.split('#')[0]).toBe(buildRoomUrl(OK_PAYLOAD.data));
     expect(url).not.toMatch(/record/i);
+  });
+});
+
+describe('buildRoomWebViewUrl with a display name', () => {
+  it('passes the known name (JSON then URI encoded) so Jitsi does not ask for it', () => {
+    const url = buildRoomWebViewUrl(OK_PAYLOAD.data, ' Chris Mongongu ');
+    expect(url.endsWith('&userInfo.displayName=%22Chris%20Mongongu%22')).toBe(true);
+    expect(url.split('#')[0]).toBe(buildRoomUrl(OK_PAYLOAD.data));
+  });
+  it('omits the name when empty', () => {
+    expect(buildRoomWebViewUrl(OK_PAYLOAD.data, '  ')).not.toMatch(/displayName/);
   });
 });
 
@@ -309,7 +330,7 @@ describe('fetchVideoToken', () => {
       ok: false,
       failure: {
         kind: 'too_early',
-        message: "La consultation n'est pas encore ouverte (la salle ouvre à 09:05)",
+        message: "La consultation n'est pas encore ouverte (la salle ouvre dimanche 08/11 à 9h05)",
         opensAt: LOCAL_0905,
       },
     });

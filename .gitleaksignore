@@ -1,0 +1,20 @@
+# Faux positifs documentés (audit /policy mobile du 28/11/2026).
+#
+# eas.json (historique) : jetons JWT de role "anon" du projet Supabase Pro. Une clé anon est publique
+# par conception (présente dans tout bundle client) ; la sécurité repose sur la RLS. Retirée de eas.json
+# depuis (la clé vient des variables EAS). Pas de réécriture d'historique.
+bb600b339153403ab7513e90ebf3651979bccfa3:eas.json:jwt:13
+bb600b339153403ab7513e90ebf3651979bccfa3:eas.json:jwt:21
+bb600b339153403ab7513e90ebf3651979bccfa3:eas.json:jwt:29
+b3d670a7db1ccbd387d2f9e600371c74f01a74f0:eas.json:jwt:13
+b3d670a7db1ccbd387d2f9e600371c74f01a74f0:eas.json:jwt:22
+b3d670a7db1ccbd387d2f9e600371c74f01a74f0:eas.json:jwt:31
+#
+# src/services/registration.test.ts (historique) : mots de passe factices de test unitaire
+# ("Abcdefghij12", "AutreMotDePasse456"), aucun compte réel.
+ae7ad924748a895d4a1caa3c5bfcaeaef2b81e8b:src/services/registration.test.ts:generic-api-key:546
+ae7ad924748a895d4a1caa3c5bfcaeaef2b81e8b:src/services/registration.test.ts:generic-api-key:547
+ae7ad924748a895d4a1caa3c5bfcaeaef2b81e8b:src/services/registration.test.ts:generic-api-key:560
+bbf7ba13f60fa71f03be19fcb77d096bc1464684:src/services/registration.test.ts:generic-api-key:532
+bbf7ba13f60fa71f03be19fcb77d096bc1464684:src/services/registration.test.ts:generic-api-key:533
+bbf7ba13f60fa71f03be19fcb77d096bc1464684:src/services/registration.test.ts:generic-api-key:545

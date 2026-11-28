@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   User as UserIcon,
   FileText,
+  Baby,
   Wallet,
   Bell,
   HelpCircle,
@@ -18,6 +19,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { BiometricToggleRow } from '@/components/BiometricToggleRow';
 import { PreferencesSection } from '@/components/PreferencesSection';
 import { LegalAccountSection } from '@/components/LegalAccountSection';
+import { PhoneInvite } from '@/components/PhoneInvite';
 import { useT } from '@/i18n';
 
 const initialsOf = (a?: string, b?: string) =>
@@ -37,6 +39,7 @@ export default function PatientProfile() {
 
   const actions: Row[] = [
     { icon: UserIcon, label: 'Modifier le profil', onPress: () => router.push('/profile-edit') },
+    { icon: Baby, label: 'Mes enfants', onPress: () => router.push('/children') },
     { icon: FileText, label: 'Dossier médical', onPress: () => router.push('/records') },
     { icon: Wallet, label: 'Portefeuille', onPress: () => router.push('/(patient)/wallet') },
     { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications') },
@@ -65,6 +68,8 @@ export default function PatientProfile() {
             <Text className="font-sans text-xs text-muted mt-0.5">{user.email}</Text>
           ) : null}
         </View>
+
+        <PhoneInvite />
 
         {/* Actions */}
         <View className="bg-surface rounded-3xl border border-line overflow-hidden mb-4">

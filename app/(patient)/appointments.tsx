@@ -1,23 +1,31 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Badge, Button, Card } from '@/components/ui';
 import { colors } from '@/theme/colors';
-import { formatMoney, typeLabel } from '@/utils/format';
+import { formatMoney, isProviderAbsent, providerAbsentLabel, typeLabel } from '@/utils/format';
 import { getCountry, type CountryConfig } from '@/config/countries';
 import { useAuth } from '@/contexts/AuthContext';
+import { supabaseConfigured } from '@/lib/supabase';
+import { MobileMoneyModal } from '@/components/MobileMoneyModal';
 import { useAsync } from '@/hooks/useAsync';
 import {
   getPastConsultations,
   getUpcomingConsultations,
   payExistingConsultation,
 } from '@/services/patientApi';
+import {
+  cancelScheduledConsultation,
+  buildCancellationMessage,
+  getCancellationCreditPreview,
+} from '@/services/consultationCancel';
 import { PaymentConfirmationError, reconcilePendingPayments } from '@/services/paymentAttempt';
 import { listPendingAttempts } from '@/services/pendingPaymentAttempt';
 import { createOpenPaymentWidget, paymentWidgetPreflight } from '@/services/paymentWidget';
 import { createBusyLock } from '@/utils/busyLock';
 import { canPayNow } from '@/utils/canPayNow';
+import { canPatientCancel } from '@/utils/canPatientCancel';
 import { showDismissedPaymentPrompt } from '@/utils/paymentPrompts';
 import { supportCaseNotifier } from '@/utils/supportCaseNotice';
 import type { Consultation, ConsultationStatus } from '@/types';
@@ -38,6 +46,9 @@ function Row({
   onPay,
   paying,
   canPay,
+  canCancel,
+  onCancel,
+  cancelling,
   supportRef,
 }: {
   c: Consultation;
@@ -46,12 +57,17 @@ function Row({
   onPay: (c: Consultation) => void;
   paying: boolean;
   canPay: boolean;
+  canCancel: boolean;
+  onCancel: (c: Consultation) => void;
+  cancelling: boolean;
   /** `txnRef` d'un paiement reçu dont la consultation n'a pas pu être confirmée (cas support). */
   supportRef?: string;
 }) {
   const t = useT();
   // `pending_payment` : réservée mais pas payée → jamais présentée comme confirmée ni rejoignable.
   const sb = c.awaitingPayment ? { label: 'Paiement en attente', tone: 'amber' as const } : statusBadge[c.status];
+  // Médecin absent ([MOB-1611-1]) : annulée par le serveur, patient remboursé en avoir (libellé du guide).
+  const badgeLabel = isProviderAbsent(c.status, c.cancelReason) ? providerAbsentLabel() : t(sb.label);
   return (
     <Card className="mb-3">
       <View className="flex-row items-center">
@@ -62,8 +78,14 @@ function Row({
           </Text>
           <Text className="font-sans text-xs text-muted mt-0.5">{c.doctor.specialty}</Text>
         </View>
-        <Badge label={t(sb.label)} tone={sb.tone} />
       </View>
+      {/* Statut (et mention « remboursé en avoir ») sous l'identité, jamais tassés dans la colonne du nom. */}
+      <View className="flex-row flex-wrap items-center mt-2.5">
+        <Badge label={badgeLabel} tone={sb.tone} />
+      </View>
+      {c.childFirstName ? (
+        <Text className="font-sans-semibold text-sm text-ink mt-3">{t('Pour : {name}', { name: c.childFirstName })}</Text>
+      ) : null}
       <Text className="font-sans-semibold text-sm text-clay mt-3">{c.dateLabel}</Text>
       <Text className="font-sans text-sm text-muted mt-0.5">
         {typeLabel(c.type)} · {c.durationMin} {t('min')} · {formatMoney(c.fee, country)}
@@ -89,6 +111,16 @@ function Row({
           onPress={() => router.push(`/call/${c.roomId ?? c.id}`)}
         />
       )}
+      {canCancel && (
+        <Button
+          label={t('Annuler la consultation')}
+          variant="outline"
+          className="mt-3"
+          loading={cancelling}
+          disabled={cancelling}
+          onPress={() => onCancel(c)}
+        />
+      )}
     </Card>
   );
 }
@@ -99,7 +131,12 @@ export default function Appointments() {
   const { user } = useAuth();
   const uid = user?.id ?? 'patient-1';
   const country = getCountry(user?.countryCode ?? 'CD');
-  const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
+  // `?tab=past|upcoming` : l'accueil ouvre directement l'onglet voulu (les ouvertures suivantes réappliquent le paramètre).
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'upcoming' | 'past'>(params.tab === 'past' ? 'past' : 'upcoming');
+  useEffect(() => {
+    if (params.tab === 'past' || params.tab === 'upcoming') setTab(params.tab);
+  }, [params.tab]);
   const up = useAsync(() => getUpcomingConsultations(uid), [uid, lang]);
   const pastReq = useAsync(() => getPastConsultations(uid), [uid, lang]);
   const data = (tab === 'upcoming' ? up.data : pastReq.data) ?? [];
@@ -144,6 +181,7 @@ export default function Appointments() {
   const { user: payer } = useAuth();
   const payLock = useRef(createBusyLock()).current; // verrou synchrone : un double appui ne lance qu'un paiement
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [mmConsultation, setMmConsultation] = useState<Consultation | null>(null);
 
   const pay = async (c: Consultation, override: boolean) => {
     const check = paymentWidgetPreflight(c.currency);
@@ -194,12 +232,54 @@ export default function Appointments() {
   };
 
   const onPay = (c: Consultation) => {
+    if (supabaseConfigured && c.currency === 'CDF') {
+      setMmConsultation(c);
+      return;
+    }
     void payLock.run(async () => {
       setPayingId(c.id);
       try {
         await pay(c, false);
       } finally {
         setPayingId(null);
+      }
+    });
+  };
+
+  const cancelLock = useRef(createBusyLock()).current; // verrou synchrone : un double appui ne lance qu'une annulation
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const refreshAll = () => Promise.all([up.refresh(), pastReq.refresh()]);
+
+  const confirmCancel = (c: Consultation, message: string) =>
+    new Promise<boolean>((resolve) => {
+      Alert.alert(
+        t('Annuler la consultation'),
+        message,
+        [
+          { text: t('Garder'), style: 'cancel', onPress: () => resolve(false) },
+          { text: t('Annuler la consultation'), style: 'destructive', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+
+  const onCancel = (c: Consultation) => {
+    void cancelLock.run(async () => {
+      setCancellingId(c.id);
+      try {
+        const preview = await getCancellationCreditPreview(c.id);
+        if (!(await confirmCancel(c, buildCancellationMessage(preview)))) return;
+        try {
+          await cancelScheduledConsultation(c.id);
+          Alert.alert(t('Consultation annulée'));
+        } catch (e: any) {
+          Alert.alert(t('Annulation impossible'), e?.message ?? t('Réessayez plus tard.'));
+        } finally {
+          await refreshAll();
+        }
+      } finally {
+        setCancellingId(null);
       }
     });
   };
@@ -247,6 +327,9 @@ export default function Appointments() {
             onPay={onPay}
             paying={payingId === c.id}
             canPay={canPayNow(c, Date.now(), attemptIds.has(c.id))}
+            canCancel={tab === 'upcoming' && canPatientCancel(c, Date.now())}
+            onCancel={onCancel}
+            cancelling={cancellingId === c.id}
             supportRef={supportRefs[c.id]}
           />
         ))}
@@ -256,6 +339,31 @@ export default function Appointments() {
           </Text>
         )}
       </ScrollView>
+
+      <MobileMoneyModal
+        visible={mmConsultation !== null}
+        target={mmConsultation ? { kind: 'consultation', consultationId: mmConsultation.id } : null}
+        userPhone={payer?.phone}
+        amountLabel={mmConsultation ? formatMoney(mmConsultation.fee, country) : undefined}
+        onClose={() => setMmConsultation(null)}
+        onPaid={async () => {
+          setMmConsultation(null);
+          await Promise.all([up.refresh(), pastReq.refresh(), attempts.refresh()]);
+        }}
+        onSwitchToCard={() => {
+          const c = mmConsultation;
+          setMmConsultation(null);
+          if (!c) return;
+          void payLock.run(async () => {
+            setPayingId(c.id);
+            try {
+              await pay(c, false);
+            } finally {
+              setPayingId(null);
+            }
+          });
+        }}
+      />
     </SafeAreaView>
   );
 }

@@ -1,3 +1,4 @@
+import { LEGAL_DOCUMENTS } from '@/config/legalDocuments';
 import { en } from './locales/en';
 import { sw } from './locales/sw';
 import { ln } from './locales/ln';
@@ -53,8 +54,8 @@ const DYNAMIC_KEYS = [
   'Hebdomadaire', 'Exceptions & Congés', 'Réglages',
   'Connexion classique', 'Lien magique par email', 'Sans mot de passe', 'Numéro de téléphone',
   'Code de vérification par SMS', 'Email et mot de passe',
-  'Consulter', 'Médecins dispo.', 'Historique médical', 'Recharger, payer', 'IA Médicale', 'Analyse symptômes',
-  'Médecin', 'Dossiers', 'Wallet', 'RDV',
+  'Consulter', 'Praticiens dispo.', 'Historique médical', 'Recharger, payer', 'IA Médicale', 'Analyse symptômes',
+  'Praticien', 'Dossiers', 'Wallet', 'RDV',
   'Tous', 'Généraliste', 'Pédiatrie', 'Cardio', 'Gynéco', 'Tout',
   'Confirmée', 'En attente', 'En cours', 'Terminée', 'Annulée',
   'Vidéo', 'Chat', 'Tél.', 'Téléphone',
@@ -83,6 +84,7 @@ const DYNAMIC_KEYS = [
   'Gestion des disponibilités', 'Accès sécurisé à la plateforme', 'Mêmes fonctionnalités',
   'Allergie', 'Traitement en cours', 'Ordonnance', 'Pathologie', 'Vaccination', 'Résultat labo',
   'Document', 'Note', 'Compte-rendu',
+  ...LEGAL_DOCUMENTS.map((d) => d.titre),
 ];
 
 const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(',');

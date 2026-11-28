@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import type { User } from '@/types';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import {
   edgeFunctionError,
+  mapDuplicateContactError,
   providerRefusalError,
   providerRefusalMessage,
   roleNotAllowedError,
@@ -28,7 +29,12 @@ import {
   shouldDropOnRestore,
 } from '@/services/loginCredentialsFlag';
 import { getServiceTypeCatalog } from '@/services/specializationCatalog';
-import { isSessionExpiry, onSessionExpired, reportSessionExpiry } from '@/services/sessionExpiry';
+import { mapCountryNotOpenError } from '@/services/registration';
+import { legalServerErrorMessage } from '@/services/legal';
+import { completePhoneIdentity, type PhoneIdentityInput } from '@/services/patientIdentity';
+import { isSessionExpiry, onSessionExpired, reportSessionExpiry, triggerSessionExpired } from '@/services/sessionExpiry';
+import { sessionClock } from '@/services/sessionLimits';
+import { sendProviderDocsOnce } from '@/services/providerDocsWhatsapp';
 import { createSessionExpiryTracker } from '@/services/sessionExpiryTracker';
 import { COUNTRIES } from '@/config/countries';
 import { currentPatient } from '@/data/mock';
@@ -37,6 +43,7 @@ import * as biometrics from '@/services/biometrics';
 import { logAuthEvent, type AuthEventMethod } from '@/services/auditLog';
 import { requestMagicLink, verifyMagicLinkToken } from '@/services/magicLink';
 import { translate } from '@/i18n/core';
+import { unregisterPush } from '@/services/pushNotifications';
 
 // Termine proprement une session OAuth ouverte dans le navigateur système.
 WebBrowser.maybeCompleteAuthSession();
@@ -57,6 +64,8 @@ const countryIdForCode = (code?: string): string | undefined =>
 interface RegisterPatientInput {
   firstName: string;
   lastName: string;
+  /** Post-nom (pays congolais) ; transmis à `register-patient` (rogné, omis si vide). */
+  postNom?: string;
   email: string;
   phone?: string;
   password: string;
@@ -64,6 +73,12 @@ interface RegisterPatientInput {
   gender: Gender;
   /** Code ISO du pays choisi, ex: 'CD' */
   countryCode?: string;
+  /** `AAAA-MM-JJ`, 18 ans révolus (MOB-1211-1). */
+  dateOfBirth: string;
+  city?: string;
+  commune?: string;
+  /** Case « données de santé » (MOB-1811-6), obligatoire. */
+  healthConsent?: boolean;
 }
 
 interface RegisterProviderInput {
@@ -116,6 +131,11 @@ interface AuthContextType {
   ) => Promise<{ user: User; outcome: LoginCredentialsOutcome }>;
   /** Abandon de l'étape e-mail + mot de passe : la session créée par l'OTP est fermée. */
   cancelLoginCredentials: () => void;
+  /**
+   * Identité d'un patient inscrit par téléphone (nom, genre, date de naissance 18 ans, ville, commune).
+   * `userId` = compte issu du code (la session existe déjà, même si l'app n'est pas encore ouverte).
+   */
+  completePatientIdentity: (userId: string, input: PhoneIdentityInput) => Promise<void>;
   /** Connexion sociale (Google, Microsoft/Outlook…). Renvoie l'utilisateur connecté. */
   signInWithProvider: (provider: OAuthProvider) => Promise<User | null>;
   /** Envoie un email de réinitialisation de mot de passe. */
@@ -123,9 +143,12 @@ interface AuthContextType {
   /** Inscription patient : `requiresEmailConfirmation` vrai = e-mail à confirmer, pas de session ouverte. */
   registerPatient: (input: RegisterPatientInput) => Promise<{ requiresEmailConfirmation: boolean }>;
   registerProvider: (input: RegisterProviderInput) => Promise<void>;
+  /** Ne modifie jamais les colonnes `avatar_*` : la photo passe par `finalize-avatar` (voir `src/services/avatar.ts`). */
   updateProfile: (
-    partial: Partial<Pick<User, 'firstName' | 'lastName' | 'phone' | 'countryCode' | 'preferredLanguage' | 'avatarUrl'>>,
+    partial: Partial<Pick<User, 'firstName' | 'lastName' | 'phone' | 'countryCode' | 'preferredLanguage'>>,
   ) => Promise<void>;
+  /** Relit sa propre ligne `users` (par exemple après `finalize-avatar`). */
+  reloadProfile: () => Promise<void>;
   /** Vrai au lancement si la session restaurée attend la biométrie. */
   locked: boolean;
   /** Prénom du compte verrouillé (écran de verrou). */
@@ -161,15 +184,23 @@ const providerMockUser: User = {
   doctorStatus: 'VALIDE_ABO_ACTIF',
 };
 
+const isReviewStatus = (v: unknown): v is 'pending' | 'approved' | 'rejected' =>
+  v === 'pending' || v === 'approved' || v === 'rejected';
+
 function mapUserRow(row: any, role: MobileRole): User {
   return {
     id: row.id,
     email: row.email,
     firstName: row.first_name ?? '',
     lastName: row.last_name ?? '',
+    postNom: row.post_nom ?? undefined,
     role,
     phone: row.phone ?? undefined,
     avatarUrl: row.avatar_url ?? undefined,
+    avatarPath: row.avatar_path ?? undefined,
+    avatarPendingPath: row.avatar_pending_path ?? undefined,
+    avatarReviewStatus: isReviewStatus(row.avatar_review_status) ? row.avatar_review_status : undefined,
+    avatarReviewNote: row.avatar_review_note ?? undefined,
     // `users.country_id` est une FK → table `countries` ; le code pays vit dans countries.code
     countryCode: row.countries?.code ?? undefined,
     preferredLanguage: row.preferred_language ?? undefined,
@@ -285,6 +316,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Message seulement si une session existait (utilisateur, verrou biométrique en attente ou
       // restauration d'une session persistée) : jamais pour un visiteur (ex. lien profond vers /call/x).
       const hadSession = restoringRef.current || !!userRef.current || !!pendingUserRef.current;
+      void sessionClock.clear();
       setUser(null);
       setPendingUser(null);
       setLocked(false);
@@ -330,7 +362,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             Alert.alert(translate('Connexion impossible'), providerRefusalMessage(refusal));
           } else if (active && result.status === 'ok') {
             const profile = result.user;
-            if (await biometrics.shouldLockAtLaunch(profile.id)) {
+            // Limites d'1 h d'inactivité et de 12 h de session : une session trop ancienne n'est jamais restaurée.
+            await sessionClock.restore();
+            if (sessionClock.check()) {
+              handleSessionExpired();
+            } else if (await biometrics.shouldLockAtLaunch(profile.id)) {
               // Le profil reste en attente : aucun écran ne se charge avant la biométrie.
               setPendingUser(profile);
               setLocked(true);
@@ -367,10 +403,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Limites de session (1 h d'inactivité, 12 h au total) : vérifiées toutes les 30 s et à chaque retour au premier plan.
+  useEffect(() => {
+    if (!user) return;
+    const check = () => {
+      if (sessionClock.check()) triggerSessionExpired();
+    };
+    const timer = setInterval(check, 30_000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [user?.id]);
+
   // Connexion active (mot de passe, OTP, OAuth, inscription) → jamais verrouillée,
   // et déclenche la proposition d'activer la biométrie.
   const signedIn = (profile: User, method?: AuthEventMethod) => {
     expiryTracker.resetNotice();
+    void sessionClock.start();
     setUser(profile);
     setJustSignedIn(true);
     logAuthEvent('auth:login', { id: profile.id, role: profile.role, countryId: countryIdForCode(profile.countryCode) }, method);
@@ -495,6 +548,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await new Promise((r) => setTimeout(r, 400));
       return;
     }
+    // Aucun canal côté client : le webhook `auth-send-sms-hook` envoie le code par WhatsApp (Labelflow)
+    // pour les numéros RDC (+243), voir le Guide d'intégration mobile, étape 8.
     const { error } = await supabase.auth.signInWithOtp({ phone });
     if (error) throw error;
   };
@@ -524,9 +579,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // l'étape e-mail + mot de passe est obligatoire pour un compte créé par téléphone.
         const profile = await resolveOtpProfile(data.user);
         awaitingCredentialsRef.current = data.user?.id ?? null;
+        // Prestataire inscrit par téléphone (sans e-mail) : la liste des documents part par WhatsApp, en tâche de fond.
+        if (profile.role === 'provider') sendProviderDocsOnce(profile.id);
         return { user: profile, needsLoginCredentials: true };
       }
-      return { user: await finishOtp(data.user, undefined, 'phone_otp'), needsLoginCredentials: false };
+      const finished = await finishOtp(data.user, undefined, 'phone_otp');
+      if (finished.role === 'provider') sendProviderDocsOnce(finished.id);
+      return { user: finished, needsLoginCredentials: false };
     } finally {
       setLoading(false);
     }
@@ -633,6 +692,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const completePatientIdentity = async (userId: string, input: PhoneIdentityInput) => {
+    await completePhoneIdentity(userId, input);
+    setUser((u) =>
+      u && u.id === userId ? { ...u, firstName: input.firstName.trim(), lastName: input.lastName.trim(), postNom: input.postNom?.trim() || undefined } : u,
+    );
+  };
+
   const sendPasswordReset = async (email: string) => {
     if (!supabaseConfigured || !supabase) {
       await new Promise((r) => setTimeout(r, 400));
@@ -696,7 +762,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } catch {
             /* ignore */
           }
-          throw edgeFunctionError(resBody, error.message);
+          const legalMessage = legalServerErrorMessage(resBody?.error);
+          throw edgeFunctionError(legalMessage ? { error: legalMessage } : resBody, error.message);
         }
         if (data?.error) throw edgeFunctionError(data);
         // Pas de connexion auto : le compte doit d'abord être validé par l'admin.
@@ -708,8 +775,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const reloadProfile = async () => {
+    if (!supabaseConfigured || !supabase || !user) return;
+    const result = await loadProfile(user.id);
+    if (result.status === 'ok') setUser(result.user);
+  };
+
   const updateProfile = async (
-    partial: Partial<Pick<User, 'firstName' | 'lastName' | 'phone' | 'countryCode' | 'preferredLanguage' | 'avatarUrl'>>,
+    partial: Partial<Pick<User, 'firstName' | 'lastName' | 'phone' | 'countryCode' | 'preferredLanguage'>>,
   ) => {
     setLoading(true);
     try {
@@ -720,10 +793,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (partial.phone !== undefined) patch.phone = partial.phone || null;
         if (partial.countryCode !== undefined) patch.country_id = countryIdForCode(partial.countryCode);
         if (partial.preferredLanguage !== undefined) patch.preferred_language = partial.preferredLanguage || null;
-        if (partial.avatarUrl !== undefined) patch.avatar_url = partial.avatarUrl || null;
         if (Object.keys(patch).length) {
           const { error } = await supabase.from('users').update(patch).eq('id', user.id);
-          if (error) throw error;
+          if (error) throw mapDuplicateContactError(mapCountryNotOpenError(error));
         }
       }
       setUser((u) => (u ? { ...u, ...partial } : u));
@@ -785,10 +857,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     // On vide l'état local D'ABORD → la déconnexion est instantanée et fiable,
     // même si l'appel réseau à Supabase échoue (session expirée, hors-ligne…).
+    void sessionClock.clear();
     setUser(null);
     setPendingUser(null);
     setLocked(false);
     setJustSignedIn(false);
+    // Jeton push désenregistré AVANT la fermeture de session (la RPC exige l'utilisateur connecté).
+    // Best effort et borné à 1,5 s : la déconnexion ne doit jamais attendre le réseau.
+    await Promise.race([unregisterPush(), new Promise<void>((resolve) => setTimeout(resolve, 1500))]).catch(() => {});
     // `scope: 'local'` supprime la session persistée (trousseau) sans dépendre du
     // serveur. Volontairement NON awaité : le SDK Supabase peut rester bloqué en
     // attente de son verrou interne (lock d'auth) si un getSession()/refreshSession()
@@ -814,11 +890,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       verifyPhoneOtp,
       saveLoginCredentials,
       cancelLoginCredentials,
+      completePatientIdentity,
       signInWithProvider,
       sendPasswordReset,
       registerPatient,
       registerProvider,
       updateProfile,
+      reloadProfile,
       locked,
       lockedFirstName: pendingUser?.firstName ?? '',
       unlock,

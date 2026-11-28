@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { router, type Href } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AlertTriangle,
@@ -15,19 +15,24 @@ import {
 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { Avatar, Badge, Card, SectionTitle, Stars } from '@/components/ui';
+import { NotificationBell } from '@/components/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import {
   getDashboardOverview,
+  getProviderConsultations,
   getReviewSummary,
   getTodayConsultations,
   getValidationStatus,
-  startConsultationBestEffort,
 } from '@/services/providerApi';
+import { launchProviderCall, useStartWindow } from '@/hooks/useStartWindow';
+import { canStartNow, startReminderBanner, startWindowMessage } from '@/utils/startWindow';
 import { buildAlerts, countdownLabel } from '@/services/dashboardMetrics';
 import { currentProvider } from '@/data/mockProvider';
-import { formatAmountInCurrency, typeLabel } from '@/utils/format';
+import { formatAmountInCurrency, isProviderAbsent, providerAbsentLabel, typeLabel } from '@/utils/format';
 import { translate } from '@/i18n';
+import { AcceptsChildrenPrompt } from '@/components/AcceptsChildren';
+import { clockTime, pickNextConsultation } from '@/utils/nextConsultation';
 import type { ProviderConsultation } from '@/types/provider';
 import { useLanguage, useT } from '@/i18n';
 
@@ -52,7 +57,11 @@ function statusBadge(c: ProviderConsultation) {
     case 'in_progress':
       return <Badge label={translate('En cours')} tone="green" />;
     case 'cancelled':
-      return <Badge label={translate('Annulée')} tone="red" />;
+      return isProviderAbsent(c.rawStatus, c.cancelReason) ? (
+        <Badge label={providerAbsentLabel()} tone="red" />
+      ) : (
+        <Badge label={translate('Annulée')} tone="red" />
+      );
     case 'no_show':
       return <Badge label={translate('Absent')} tone="red" />;
     case 'pending_payment':
@@ -95,8 +104,23 @@ export default function ProviderDashboard() {
   const uid = user?.id ?? currentProvider.id;
   const overviewReq = useAsync(() => getDashboardOverview(uid), [uid, lang]);
   const todayReq = useAsync(() => getTodayConsultations(uid), [uid, lang]);
+  const upcomingReq = useAsync(() => getProviderConsultations(uid, ['scheduled', 'in_progress']), [uid, lang]);
   const reviewsReq = useAsync(() => getReviewSummary(uid), [uid]);
   const statusReq = useAsync(() => getValidationStatus(uid), [uid]);
+
+  // Retour sur l'accueil (ex. après « Terminer » et le rapport) : relit les listes, sinon la consultation terminée
+  // resterait affichée comme « prochaine ». Le premier focus est couvert par le chargement initial.
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      void Promise.all([overviewReq.refresh(), todayReq.refresh(), upcomingReq.refresh()]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
 
   const ov = overviewReq.data;
   const reviews = reviewsReq.data;
@@ -107,7 +131,7 @@ export default function ProviderDashboard() {
   const [starting, setStarting] = useState(false);
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([overviewReq.refresh(), todayReq.refresh(), reviewsReq.refresh(), statusReq.refresh()]);
+    await Promise.all([overviewReq.refresh(), todayReq.refresh(), upcomingReq.refresh(), reviewsReq.refresh(), statusReq.refresh()]);
     setRefreshing(false);
   };
 
@@ -119,7 +143,17 @@ export default function ProviderDashboard() {
     : currentProvider.initials;
 
   const alerts = ov ? buildAlerts({ validationStatus, overview: ov }) : [];
-  const next = ov?.next ?? null;
+  // Bloc « Prochaine consultation » : la consultation en cours, sinon la plus proche à venir. Bouton grisé jusqu'à l'ouverture.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  const next = pickNextConsultation(upcomingReq.data ?? [], now);
+  const nextWin = useStartWindow(next?.scheduledAt, next?.rawStatus);
+  const nextStartable = canStartNow(nextWin);
+  const nextWinMessage = startWindowMessage(nextWin);
+  const nextBanner = startReminderBanner(nextWin, next?.scheduledAt);
   const maxRevenue = Math.max(1, ...(ov?.revenueSeries.map((m) => m.amount) ?? [1]));
   const subtitle = !ov
     ? ''
@@ -132,9 +166,7 @@ export default function ProviderDashboard() {
   const onStart = async (c: ProviderConsultation) => {
     setStarting(true);
     try {
-      // Statut cosmétique : un échec ne bloque jamais l'entrée dans l'appel (`get-video-token` fait foi).
-      await startConsultationBestEffort(c.id);
-      router.push(`/call/${c.roomId ?? c.id}`);
+      await launchProviderCall(c);
     } finally {
       setStarting(false);
     }
@@ -151,12 +183,17 @@ export default function ProviderDashboard() {
         {/* Greeting */}
         <View className="flex-row items-center justify-between px-5 pt-3 pb-4">
           <View className="flex-1 pr-3">
-            <Text className="font-sans-medium text-sm text-muted">{t('Bonjour,')}</Text>
+            <Text className="font-sans-medium text-sm text-muted">{t('Bonjour')}</Text>
             <Text className="font-serif-bold text-2xl text-ink mt-0.5">{displayName}</Text>
             {!!subtitle && <Text className="font-sans text-sm text-muted mt-1">{subtitle}</Text>}
           </View>
-          <Avatar initials={initials} tone="clay" uri={user?.avatarUrl} />
+          <View className="flex-row items-center">
+            <NotificationBell />
+            <Avatar initials={initials} tone="clay" uri={user?.avatarUrl} />
+          </View>
         </View>
+
+        {user?.id ? <AcceptsChildrenPrompt userId={user.id} /> : null}
 
         {overviewReq.loading && !ov && (
           <View className="py-10 items-center">
@@ -202,13 +239,33 @@ export default function ProviderDashboard() {
         {next && (
           <View className="px-5 mb-5">
             <SectionTitle>{t('Prochaine consultation')}</SectionTitle>
+            {!!nextBanner && (
+              <View
+                accessibilityRole="alert"
+                className="rounded-2xl px-4 py-3 mb-2 flex-row items-center"
+                style={{ backgroundColor: ALERT_STYLE.danger.bg }}
+              >
+                <AlertTriangle size={18} color={ALERT_STYLE.danger.fg} />
+                <Text className="flex-1 font-sans-semibold text-sm ml-3" style={{ color: ALERT_STYLE.danger.fg }}>
+                  {nextBanner}
+                </Text>
+              </View>
+            )}
             <Card>
               <View className="flex-row items-center">
                 <Avatar initials={next.patient.initials} size={46} tone="light" />
                 <View className="flex-1 ml-3.5">
                   <Text className="font-sans-bold text-ink text-base">
-                    {next.patient.firstName} {next.patient.lastName}
+                    {next.child ? `${next.child.firstName} ${next.child.lastName}` : `${next.patient.firstName} ${next.patient.lastName}`}
                   </Text>
+                  {next.child ? (
+                    <Text className="font-sans text-xs text-clay mt-0.5">
+                      {t('Enfant · {age} ans · Parent : {parent}', {
+                        age: next.child.ageYears ?? '?',
+                        parent: `${next.patient.firstName} ${next.patient.lastName}`.trim(),
+                      })}
+                    </Text>
+                  ) : null}
                   <Text className="font-sans text-xs text-muted mt-0.5" numberOfLines={1}>
                     {next.reason || t('Motif non précisé')}
                   </Text>
@@ -222,12 +279,26 @@ export default function ProviderDashboard() {
               </Text>
               <Pressable
                 onPress={() => onStart(next)}
-                disabled={starting}
-                className="bg-accent rounded-2xl py-3.5 items-center mt-3"
+                disabled={starting || !nextStartable}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: starting || !nextStartable }}
+                className={`rounded-2xl py-4 items-center mt-3 ${nextStartable ? 'bg-accent' : 'bg-line'}`}
                 style={{ opacity: starting ? 0.6 : 1 }}
               >
-                <Text className="text-white font-sans-bold">{t('Démarrer la consultation')}</Text>
+                <Text className={`font-sans-bold text-base ${nextStartable ? 'text-white' : 'text-muted'}`}>
+                  {t('Consultation de {time}', { time: clockTime(next.scheduledAt ?? now) })}
+                </Text>
+                {nextWin.phase === 'before' && next.scheduledAt ? (
+                  <Text className="font-sans text-xs text-muted mt-0.5">
+                    {t('Disponible à {time}', { time: clockTime(next.scheduledAt) })}
+                  </Text>
+                ) : null}
               </Pressable>
+              {!!nextWinMessage && (
+                <Text className={`font-sans-semibold text-xs mt-2 ${nextWin.phase === 'before' ? 'text-muted' : 'text-danger'}`}>
+                  {nextWinMessage}
+                </Text>
+              )}
             </Card>
           </View>
         )}
@@ -383,9 +454,10 @@ export default function ProviderDashboard() {
               <Avatar initials={c.patient.initials} size={42} tone="light" />
               <View className="flex-1 ml-3.5">
                 <Text className="font-sans-bold text-ink">
-                  {c.patient.firstName} {c.patient.lastName}
+                  {c.child ? `${c.child.firstName} ${c.child.lastName}` : `${c.patient.firstName} ${c.patient.lastName}`}
                 </Text>
                 <Text className="font-sans text-xs text-clay mt-0.5">
+                  {c.child ? `${t('Enfant')} · ${c.child.ageYears ?? '?'} ${t('ans')} · ` : ''}
                   {c.dateLabel} · {typeLabel(c.type)}
                 </Text>
               </View>

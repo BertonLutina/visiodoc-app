@@ -4,12 +4,16 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Badge, Card } from '@/components/ui';
 import { colors } from '@/theme/colors';
-import { typeLabel } from '@/utils/format';
-import { canStartConsultation } from '@/utils/canStart';
+import { isProviderAbsent, providerAbsentLabel, typeLabel } from '@/utils/format';
+import { canStartConsultation, canWriteReport } from '@/utils/canStart';
+import { clockTime } from '@/utils/nextConsultation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
-import { getProviderConsultations, getTodayConsultations, startConsultationBestEffort } from '@/services/providerApi';
+import { getProviderConsultations, getTodayConsultations } from '@/services/providerApi';
+import { launchProviderCall, useStartWindow } from '@/hooks/useStartWindow';
+import { canStartNow, startWindowMessage } from '@/utils/startWindow';
 import { currentProvider } from '@/data/mockProvider';
+import { ChildConsultationInfo } from '@/components/ChildConsultationInfo';
 import type { ProviderConsultation } from '@/types/provider';
 import { useLanguage, useT } from '@/i18n';
 
@@ -19,18 +23,26 @@ function Row({ c, canStart }: { c: ProviderConsultation; canStart: boolean }) {
   const t = useT();
   // `pending_payment` : réservée par le patient mais pas payée → ni confirmée, ni démarrable.
   const unpaid = c.rawStatus === 'pending_payment';
+  const win = useStartWindow(c.scheduledAt, c.rawStatus);
+  const startable = canStartNow(win);
+  const winMessage = startWindowMessage(win);
+  const showStart = canStart && canStartConsultation(c.rawStatus);
+  // Rapport : seulement quand le patient s'est connecté (en cours ou terminée).
+  const canWrite = canWriteReport(c.rawStatus);
   return (
     <Card className="mb-3">
       <View className="flex-row items-center">
         <Avatar initials={c.patient.initials} size={42} tone="light" />
         <View className="flex-1 ml-3.5">
           <Text className="font-sans-bold text-ink">
-            {c.patient.firstName} {c.patient.lastName}
+            {c.child ? `${c.child.firstName} ${c.child.lastName}` : `${c.patient.firstName} ${c.patient.lastName}`}
           </Text>
           <Text className="font-sans text-xs text-muted mt-0.5">{c.reason}</Text>
         </View>
         {unpaid ? (
           <Badge label={t('Paiement en attente')} tone="amber" />
+        ) : isProviderAbsent(c.rawStatus, c.cancelReason) ? (
+          <Badge label={providerAbsentLabel()} tone="red" />
         ) : c.rawStatus === 'cancelled' ? (
           <Badge label={t('Annulée')} tone="red" />
         ) : c.rawStatus === 'no_show' ? (
@@ -44,22 +56,40 @@ function Row({ c, canStart }: { c: ProviderConsultation; canStart: boolean }) {
       <Text className="font-sans-semibold text-sm text-clay mt-3">
         {c.dateLabel} · {typeLabel(c.type)} · {c.durationMin} {t('min')}
       </Text>
-      {canStart && canStartConsultation(c.rawStatus) && (
+      {c.child && !['cancelled', 'no_show'].includes(c.rawStatus ?? '') ? (
+        <ChildConsultationInfo
+          child={c.child}
+          parentName={`${c.patient.firstName} ${c.patient.lastName}`.trim()}
+          consultationId={c.id}
+        />
+      ) : null}
+      {(showStart || canWrite) && (
         <View className="flex-row mt-3">
-          <Pressable
-            onPress={async () => {
-              // Statut cosmétique : un échec ne bloque jamais l'entrée dans l'appel (`get-video-token` fait foi).
-              await startConsultationBestEffort(c.id);
-              router.push(`/call/${c.roomId ?? c.id}`);
-            }}
-            className="flex-1 bg-accent rounded-2xl py-3.5 items-center mr-2"
-          >
-            <Text className="text-white font-sans-bold">{t('Démarrer')}</Text>
-          </Pressable>
-          <Pressable className="flex-1 border border-line rounded-2xl py-3.5 items-center bg-surface">
-            <Text className="text-ink font-sans-bold">{t('Notes')}</Text>
-          </Pressable>
+          {showStart && (
+            <Pressable
+              onPress={() => launchProviderCall(c)}
+              disabled={!startable}
+              accessibilityState={{ disabled: !startable }}
+              className={`flex-1 rounded-2xl py-3.5 items-center mr-2 ${startable ? 'bg-accent' : 'bg-line'}`}
+            >
+              <Text className={`font-sans-bold ${startable ? 'text-white' : 'text-muted'}`}>{startable || win.phase !== 'before' || !c.scheduledAt ? t('Démarrer') : t('Disponible à {time}', { time: clockTime(c.scheduledAt) })}</Text>
+            </Pressable>
+          )}
+          {canWrite && (
+            <Pressable
+              onPress={() => router.push(`/provider/consultation-report/${c.id}`)}
+              className="flex-1 border border-line rounded-2xl py-3.5 items-center bg-surface"
+              accessibilityRole="button"
+            >
+              <Text className="text-ink font-sans-bold">{t('Notes')}</Text>
+            </Pressable>
+          )}
         </View>
+      )}
+      {showStart && !!winMessage && (
+        <Text className={`font-sans-semibold text-xs mt-2 ${win.phase === 'before' ? 'text-muted' : 'text-danger'}`}>
+          {winMessage}
+        </Text>
       )}
     </Card>
   );

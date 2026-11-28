@@ -17,9 +17,19 @@ export interface User {
   email: string;
   firstName: string;
   lastName: string;
+  /** Post-nom (`users.post_nom`), pays congolais. */
+  postNom?: string;
   role: UserRole;
   phone?: string;
+  /** Photo PUBLIQUE approuvée d'un prestataire (users.avatar_url) ; jamais écrite par le client. */
   avatarUrl?: string;
+  /** Photo privée validée d'un patient (users.avatar_path), lue par URL signée. */
+  avatarPath?: string;
+  /** Photo de prestataire en attente de revue (users.avatar_pending_path). */
+  avatarPendingPath?: string;
+  avatarReviewStatus?: 'pending' | 'approved' | 'rejected';
+  /** Motif du refus de la photo (users.avatar_review_note). */
+  avatarReviewNote?: string;
   countryCode?: string;
   /** Langue choisie par le patient (parmi celles de son pays), ex: 'Lingala'. */
   preferredLanguage?: string;
@@ -47,6 +57,8 @@ export interface Doctor {
   initials: string;
   /** Photo de profil publique (users.avatar_url). */
   avatarUrl?: string;
+  /** `public_provider_listing.accepts_children` : `true` seulement si le prestataire accepte les enfants. */
+  acceptsChildren?: boolean;
 }
 
 export interface TimeSlot {
@@ -58,6 +70,10 @@ export interface TimeSlot {
 export interface Consultation {
   id: string;
   doctor: Pick<Doctor, 'id' | 'firstName' | 'lastName' | 'specialty' | 'initials' | 'avatarUrl'>;
+  /** Enfant concerné (`consultations.child_id`) ; absent = consultation pour le parent. */
+  childId?: string;
+  /** Prénom de l'enfant, pour « Pour : Léa ». */
+  childFirstName?: string;
   date: string; // ISO ou libellé court
   dateLabel: string; // ex: "Jeu 20 juin · 14h30"
   type: ConsultationType;
@@ -70,6 +86,8 @@ export interface Consultation {
   /** `status = 'pending_payment'` : réservée mais pas encore payée, ni confirmée. */
   awaitingPayment?: boolean;
   status: ConsultationStatus;
+  /** `consultations.cancel_reason` (ex: `provider_absent` : médecin absent, remboursé en avoir). */
+  cancelReason?: string;
   roomId?: string;
 }
 
@@ -113,6 +131,8 @@ export interface MedicalRecordAttachment {
 export interface MedicalRecord {
   id: string;
   patientId: string;
+  /** `medical_records.child_id` : vide = le parent lui-même, sinon l'enfant concerné. */
+  childId?: string;
   doctorId: string;
   consultationId?: string;
   kind: MedicalRecordKind;
@@ -141,4 +161,6 @@ export interface MedicalRecordInput {
   endDate?: string;
   metadata?: Record<string, string>;
   consultationId?: string;
+  /** Relevé d'un enfant ; absent = le patient lui-même. */
+  childId?: string;
 }

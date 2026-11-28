@@ -9,6 +9,7 @@ import {
   Star,
   Brain,
   Bell,
+  FileText,
   HelpCircle,
   LogOut,
   ChevronRight,
@@ -19,11 +20,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { BiometricToggleRow } from '@/components/BiometricToggleRow';
 import { PreferencesSection } from '@/components/PreferencesSection';
 import { LegalAccountSection, SUPPORT_EMAIL } from '@/components/LegalAccountSection';
+import { AcceptsChildrenSwitch } from '@/components/AcceptsChildren';
 import { providerGate } from '@/services/accessPolicy';
 import { useAsync } from '@/hooks/useAsync';
 import { useFocusEffect } from 'expo-router';
 import { getMySpecializations } from '@/services/providerApi';
 import { joinSpecializations } from '@/services/specializations';
+import { PhoneInvite } from '@/components/PhoneInvite';
 import { useT } from '@/i18n';
 
 export default function ProviderProfile() {
@@ -57,6 +60,7 @@ export default function ProviderProfile() {
       onPress: () => router.push('/provider/subscription'),
     },
     { icon: Brain, label: 'Analyse IA', value: 'Bientôt disponible', disabled: true },
+    { icon: FileText, label: 'Mon dossier', value: 'Documents à fournir', onPress: () => router.push('/provider/documents') },
     { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications') },
     {
       icon: HelpCircle,
@@ -77,7 +81,7 @@ export default function ProviderProfile() {
           <AvatarPicker initials={initials} size={76} tone="clay" />
           <Text className="font-serif-bold text-2xl text-ink mt-3">{displayName}</Text>
           <Text className="font-sans text-sm text-muted mt-0.5">
-            {t('Médecin')}
+            {t('Praticien')}
           </Text>
           {fullAccess ? (
             <View className="bg-accent-50 px-3 py-1.5 rounded-full mt-3">
@@ -85,6 +89,8 @@ export default function ProviderProfile() {
             </View>
           ) : null}
         </View>
+
+        <PhoneInvite />
 
         <View className="bg-surface rounded-3xl border border-line overflow-hidden">
           {rows.map((r, i) => (
@@ -105,6 +111,8 @@ export default function ProviderProfile() {
             </Pressable>
           ))}
         </View>
+
+        {user?.id ? <AcceptsChildrenSwitch userId={user.id} /> : null}
 
         <PreferencesSection tone="accent" />
 

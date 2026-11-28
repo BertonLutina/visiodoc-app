@@ -6,6 +6,9 @@ import { Stethoscope, FolderHeart, Wallet, Brain, ArrowRight, User, X, ChevronRi
 import { Eyebrow } from '@/components/ui';
 import { DoctorCard } from '@/components/DoctorCard';
 import { colors } from '@/theme/colors';
+import { BrandLogo } from '@/components/BrandLogo';
+import { BootSplash } from '@/components/BootSplash';
+import { BrandGlyph } from '@/components/BrandGlyph';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { SignInForPricing } from '@/components/SignInForPricing';
@@ -14,7 +17,7 @@ import { useT } from '@/i18n';
 import { providerHomeHref } from '@/services/accessPolicy';
 
 const services = [
-  { icon: Stethoscope, title: 'Consulter', subtitle: 'Médecins dispo.', tint: 'bg-sage' },
+  { icon: null, title: 'Consulter', subtitle: 'Praticiens dispo.', tint: 'bg-sage' },
   { icon: FolderHeart, title: 'Dossiers', subtitle: 'Historique médical', tint: 'bg-peach' },
   { icon: Wallet, title: 'Wallet', subtitle: 'Recharger, payer', tint: 'bg-sand' },
   { icon: Brain, title: 'IA Médicale', subtitle: 'Analyse symptômes', tint: 'bg-lavender' },
@@ -34,12 +37,7 @@ export default function PublicHome() {
 
   // Restauration de la session persistée : on attend avant de décider où aller.
   if (initializing) {
-    return (
-      <SafeAreaView className="flex-1 bg-bg items-center justify-center">
-        <Text className="font-serif-bold text-3xl text-primary mb-4">visiodoc</Text>
-        <ActivityIndicator color={colors.primary} />
-      </SafeAreaView>
-    );
+    return <BootSplash />;
   }
 
   // Déjà connecté (session restaurée) → direct vers l'espace, sans re-login.
@@ -52,7 +50,7 @@ export default function PublicHome() {
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         {/* Header */}
         <View className="flex-row items-center justify-between px-5 pt-3 pb-5">
-          <Text className="font-serif-bold text-2xl text-primary">visiodoc</Text>
+          <BrandLogo size={32} withWordmark />
           <Pressable onPress={() => setRoleModalVisible(true)}>
             <Text className="font-sans-bold text-primary">{t('Connexion')}</Text>
           </Pressable>
@@ -72,16 +70,16 @@ export default function PublicHome() {
             <Text className="font-sans-bold text-white text-xs">{t('Télémédecine · Afrique')}</Text>
           </Eyebrow>
           <Text className="font-serif-bold text-white" style={{ fontSize: 32, lineHeight: 38, letterSpacing: -0.4 }}>
-            {t('Votre médecin,')}{'\n'}{t('où que vous soyez')}
+            {t('Ton professionnel de santé,')}{'\n'}{t('où que tu sois')}
           </Text>
           <Text className="font-sans text-white/80 text-base mt-3 mb-6">
-            {t('Consultez des médecins qualifiés par vidéo, chat ou téléphone.')}
+            {t('Consulte des praticiens qualifiés par vidéo, chat ou téléphone.')}
           </Text>
           <Pressable
             onPress={() => router.push('/(auth)/register')}
             className="bg-white rounded-2xl py-4 px-5 flex-row items-center justify-center"
           >
-            <Text className="font-sans-bold text-primary text-base mr-2">{t('Trouver un médecin')}</Text>
+            <Text className="font-sans-bold text-primary text-base mr-2">{t('Trouver un praticien')}</Text>
             <ArrowRight color={colors.primary} size={18} />
           </Pressable>
         </View>
@@ -92,7 +90,7 @@ export default function PublicHome() {
           {services.map((s) => (
             <View key={s.title} className="w-[48%] bg-surface rounded-3xl border border-line p-4 mb-3">
               <View className={`w-11 h-11 rounded-2xl items-center justify-center mb-3 ${s.tint}`}>
-                <s.icon color={colors.ink} size={22} />
+                {s.icon ? <s.icon color={colors.ink} size={22} /> : <BrandGlyph size={26} color={colors.primary} cameraColor={colors.sage} />}
               </View>
               <Text className="font-sans-bold text-base text-ink">{t(s.title)}</Text>
               <Text className="font-sans text-xs text-muted mt-0.5">{t(s.subtitle)}</Text>
@@ -100,13 +98,13 @@ export default function PublicHome() {
           ))}
         </View>
 
-        {/* Médecins en vedette */}
-        <Text className="px-5 font-sans-bold text-ink text-lg mb-3">{t('Médecins en vedette')}</Text>
+        {/* Praticiens en vedette */}
+        <Text className="px-5 font-sans-bold text-ink text-lg mb-3">{t('Praticiens en vedette')}</Text>
         <View className="px-5">
           {doctorsLoading ? (
             <ActivityIndicator color={colors.primary} />
           ) : featured.length === 0 ? (
-            <Text className="font-sans text-muted">{t('Aucun médecin trouvé.')}</Text>
+            <Text className="font-sans text-muted">{t('Aucun praticien trouvé.')}</Text>
           ) : (
             <>
               <SignInForPricing signedIn={false} className="mb-3" />
@@ -139,7 +137,7 @@ export default function PublicHome() {
                 <X color={colors.muted} size={22} />
               </Pressable>
             </View>
-            <Text className="font-sans text-sm text-muted mb-5">{t('Choisissez votre profil')}</Text>
+            <Text className="font-sans text-sm text-muted mb-5">{t('Choisis ton profil')}</Text>
 
             <Pressable
               onPress={() => chooseRole('/(auth)/login')}
@@ -150,7 +148,7 @@ export default function PublicHome() {
               </View>
               <View className="flex-1">
                 <Text className="font-sans-bold text-ink text-base">{t('Patient')}</Text>
-                <Text className="font-sans text-sm text-muted mt-0.5">{t('Consulter un médecin')}</Text>
+                <Text className="font-sans text-sm text-muted mt-0.5">{t('Consulter un praticien')}</Text>
               </View>
               <ChevronRight color={colors.muted} size={20} />
             </Pressable>
@@ -163,7 +161,7 @@ export default function PublicHome() {
                 <Stethoscope color={colors.accent} size={22} />
               </View>
               <View className="flex-1">
-                <Text className="font-sans-bold text-ink text-base">{t('Médecin / Prestataire')}</Text>
+                <Text className="font-sans-bold text-ink text-base">{t('Praticien')}</Text>
                 <Text className="font-sans text-sm text-muted mt-0.5">{t('Espace professionnel')}</Text>
               </View>
               <ChevronRight color={colors.muted} size={20} />

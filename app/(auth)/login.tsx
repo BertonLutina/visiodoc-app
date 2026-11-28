@@ -2,13 +2,19 @@ import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stethoscope, Mail, Smartphone, Lock, ChevronRight } from 'lucide-react-native';
+import { Mail, Smartphone, Lock, ChevronRight } from 'lucide-react-native';
 import { ScreenTitle } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { BrandLogo } from '@/components/BrandLogo';
+import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { useT } from '@/i18n';
 
 type Method = {
   icon: typeof Mail;
+  /** Remplace l'icône par le logo WhatsApp. */
+  whatsapp?: boolean;
+  /** Paramètres de la route (ex. canal du code). */
+  params?: Record<string, string>;
   label: string;
   sub: string;
   href: '/(auth)/password-login' | '/(auth)/magic-link' | '/(auth)/phone-login';
@@ -16,6 +22,22 @@ type Method = {
 };
 
 const methods: Method[] = [
+  {
+    icon: Smartphone,
+    label: 'Numéro de téléphone',
+    sub: 'Code de vérification par SMS',
+    href: '/(auth)/phone-login',
+    tint: 'bg-sand',
+  },
+  {
+    icon: Smartphone,
+    whatsapp: true,
+    label: 'WhatsApp',
+    sub: 'Code de vérification par WhatsApp',
+    href: '/(auth)/phone-login',
+    params: { channel: 'whatsapp' },
+    tint: 'bg-sand',
+  },
   {
     icon: Lock,
     label: 'Email et mot de passe',
@@ -30,13 +52,6 @@ const methods: Method[] = [
     href: '/(auth)/magic-link',
     tint: 'bg-sage',
   },
-  {
-    icon: Smartphone,
-    label: 'Numéro de téléphone',
-    sub: 'Code de vérification par SMS',
-    href: '/(auth)/phone-login',
-    tint: 'bg-sand',
-  },
 ];
 
 export default function LoginPatient() {
@@ -45,8 +60,9 @@ export default function LoginPatient() {
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 56 }}>
         <View className="items-center mb-10">
-          <Stethoscope color={colors.primary} size={56} strokeWidth={1.75} />
-          <Text className="font-serif-bold text-2xl text-primary mt-3 mb-5">visiodoc</Text>
+          <View className="mb-5">
+            <BrandLogo size={56} withWordmark />
+          </View>
           <ScreenTitle center>{t('Content de vous revoir')}</ScreenTitle>
           <Text className="font-sans text-base text-muted mt-2 text-center">
             {t('Choisissez votre méthode de connexion')}
@@ -55,12 +71,12 @@ export default function LoginPatient() {
 
         {methods.map((m) => (
           <Pressable
-            key={m.href}
-            onPress={() => router.push(m.href)}
+            key={`${m.href}-${m.label}`}
+            onPress={() => router.push(m.params ? { pathname: m.href, params: m.params } : m.href)}
             className="flex-row items-center bg-surface border border-line rounded-3xl p-4 mb-3"
           >
             <View className={`w-12 h-12 rounded-2xl items-center justify-center mr-3.5 ${m.tint}`}>
-              <m.icon color={colors.ink} size={22} />
+              {m.whatsapp ? <WhatsAppIcon size={30} /> : <m.icon color={colors.ink} size={22} />}
             </View>
             <View className="flex-1">
               <Text className="font-sans-bold text-ink text-base">{t(m.label)}</Text>

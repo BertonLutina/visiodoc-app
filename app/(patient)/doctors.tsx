@@ -20,8 +20,12 @@ export default function DoctorsSearch() {
   const country = getCountry(user?.countryCode ?? 'CD');
   const [active, setActive] = useState('Tous');
   const [query, setQuery] = useState('');
+  const [childrenOnly, setChildrenOnly] = useState(false);
   const signedIn = !!user;
-  const { data: doctors, loading, refreshing, refresh } = useAsync(() => getDoctors({ signedIn }), [signedIn]);
+  const { data: doctors, loading, refreshing, refresh } = useAsync(
+    () => getDoctors({ signedIn, acceptsChildren: childrenOnly }),
+    [signedIn, childrenOnly],
+  );
 
   const list = useMemo(() => {
     return (doctors ?? []).filter((d) => {
@@ -38,7 +42,7 @@ export default function DoctorsSearch() {
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
       <View className="px-5 pt-2 pb-2">
         <Text className="font-serif-bold text-3xl text-ink mb-4" style={{ letterSpacing: -0.3 }}>
-          {t('Trouver un médecin')}
+          {t('Trouver un praticien')}
         </Text>
         <View className="flex-row items-center border border-line rounded-2xl px-4 py-1 bg-surface mb-4">
           <Search color={colors.muted} size={18} />
@@ -52,6 +56,16 @@ export default function DoctorsSearch() {
           />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <Pressable
+            onPress={() => setChildrenOnly((v) => !v)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: childrenOnly }}
+            className={`px-4 py-2 rounded-full mr-2 ${childrenOnly ? 'bg-primary' : 'bg-surface border border-line'}`}
+          >
+            <Text className={`text-sm font-sans-semibold ${childrenOnly ? 'text-white' : 'text-muted'}`}>
+              {t('Consultations pour enfants')}
+            </Text>
+          </Pressable>
           {filters.map((f) => {
             const on = f === active;
             return (
@@ -87,7 +101,7 @@ export default function DoctorsSearch() {
         ))}
         {loading && <Text className="text-center text-muted mt-10">{t('Chargement…')}</Text>}
         {!loading && list.length === 0 && (
-          <Text className="text-center text-muted mt-10">{t('Aucun médecin trouvé.')}</Text>
+          <Text className="text-center text-muted mt-10">{t('Aucun praticien trouvé.')}</Text>
         )}
       </ScrollView>
     </SafeAreaView>

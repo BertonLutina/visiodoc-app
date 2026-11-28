@@ -158,6 +158,9 @@ export default function SpecializationsScreen() {
         ) : null}
 
         <Button label={t('Enregistrer')} variant="accent" loading={saving} onPress={onSave} className="mt-5" />
+        <Pressable onPress={() => router.push('/provider/specialty-change')} className="self-center mt-4 p-2">
+          <Text className="font-sans-semibold text-sm text-accent underline">{t('Demander un changement de spécialité')}</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

@@ -87,6 +87,44 @@ describe('bookConsultation / bookAndPayConsultation (enforced payment lock)', ()
     });
   });
 
+  it('does NOT send child_id for a booking for oneself (request identical to before)', async () => {
+    await load().bookConsultation(booking);
+    expect(Object.keys(insertedPayload())).not.toContain('child_id');
+    await load().bookConsultation({ ...booking, childId: null });
+    expect(Object.keys(insertMock.mock.calls[1][0])).not.toContain('child_id');
+  });
+
+  it('sends child_id only for a child booking', async () => {
+    await load().bookConsultation({ ...booking, childId: 'child-1' });
+    expect(insertedPayload()).toMatchObject({ patient_id: 'p1', child_id: 'child-1' });
+  });
+
+  it('turns a server refusal for a child (provider not accepting children) into a translated message, never raw text', async () => {
+    singleMock.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'P0001', message: 'provider_does_not_accept_children: row 42 for Lea Mukendi' },
+    });
+    await expect(load().bookConsultation({ ...booking, childId: 'child-1' })).rejects.toThrow(
+      "Ce professionnel n'accepte pas les consultations pour des enfants.",
+    );
+  });
+
+  it('reads the child first name from the consultation relation (Pour : Léa)', () => {
+    const base = { id: 'c1', doctor_id: 'd1', scheduled_at: '2099-01-01T09:00:00Z', status: 'scheduled' };
+    const mapped = load().mapConsultation({ ...base, child_id: 'child-1', child: { first_name: 'Léa' } });
+    expect(mapped.childId).toBe('child-1');
+    expect(mapped.childFirstName).toBe('Léa');
+    expect(load().mapConsultation(base).childFirstName).toBeUndefined();
+  });
+
+  it('maps accepts_children from the listing: only true accepts children (null/false do not)', () => {
+    const row = { id: 'd1', first_name: 'A', last_name: 'B' };
+    expect(load().mapDoctor({ ...row, accepts_children: true }).acceptsChildren).toBe(true);
+    expect(load().mapDoctor({ ...row, accepts_children: false }).acceptsChildren).toBe(false);
+    expect(load().mapDoctor({ ...row, accepts_children: null }).acceptsChildren).toBe(false);
+    expect(load().mapDoctor(row).acceptsChildren).toBe(false);
+  });
+
   it('sends the DB value "audio" (not "phone") for a phone booking', async () => {
     await load().bookConsultation({ ...booking, type: 'phone' as const });
     expect(insertedPayload().consultation_type).toBe('audio');
@@ -100,6 +138,16 @@ describe('bookConsultation / bookAndPayConsultation (enforced payment lock)', ()
   it('reads a DB row typed "audio" as the phone type', () => {
     const base = { id: 'c1', doctor_id: 'd1', scheduled_at: '2099-01-01T09:00:00Z', status: 'scheduled' };
     expect(load().mapConsultation({ ...base, consultation_type: 'audio' }).type).toBe('phone');
+  });
+
+  it('expose cancel_reason (médecin absent) et laisse undefined sans motif', () => {
+    const base = { id: 'c1', doctor_id: 'd1', scheduled_at: '2099-01-01T09:00:00Z', status: 'cancelled' };
+    expect(load().mapConsultation({ ...base, cancel_reason: 'provider_absent' })).toMatchObject({
+      status: 'cancelled',
+      cancelReason: 'provider_absent',
+    });
+    expect(load().mapConsultation({ ...base, cancel_reason: null }).cancelReason).toBeUndefined();
+    expect(load().mapConsultation(base).cancelReason).toBeUndefined();
   });
 
   it('maps an empty video_room_id to undefined (it would break the call route), keeps a real one', () => {
@@ -118,7 +166,7 @@ describe('bookConsultation / bookAndPayConsultation (enforced payment lock)', ()
 
   it('refuses to insert when the listing gave no tariff (visitor view: fee/currency null)', async () => {
     await expect(load().bookConsultation({ ...booking, fee: null, currencyCode: null })).rejects.toThrow(
-      'Connectez-vous pour voir le tarif et les disponibilités',
+      'Connecte-toi pour voir le tarif et les disponibilités',
     );
     expect(insertMock).not.toHaveBeenCalled();
   });
@@ -499,10 +547,81 @@ describe('getWallet', () => {
     const wallet = await getWalletFresh('patient-real');
     expect(fromMock).toHaveBeenCalledWith('payment_transactions_v2');
     expect(eqMock).toHaveBeenCalledWith('patient_id', 'patient-real');
-    expect(wallet.balance).toBe(20000);
+    expect(wallet.balance).toBe(0); // pas de ligne patient_wallets dans ce mock
     expect(wallet.transactions).toHaveLength(2);
     expect(wallet.transactions[0].amount).toBe(-20000);
     expect(wallet.aiCreditsLeft).toBe(0);
+  });
+});
+
+describe('mapWalletCreditRow (avoir noshow_credit)', () => {
+  it('affiche « Remboursement : médecin absent » comme un crédit, en unité principale', () => {
+    const tx = require('./patientApi').mapWalletCreditRow({ id: 'w1', amount: '15000.00', created_at: '2026-11-17T10:12:00.000Z' });
+    expect(tx).toMatchObject({ id: 'wallet-w1', label: 'Remboursement : médecin absent', amount: 15000 });
+    expect(tx.method).toBeUndefined();
+  });
+});
+
+describe('mapWalletCreditRow (avoir cancellation_credit)', () => {
+  it("affiche « Crédit d'annulation » comme un crédit, en unité principale", () => {
+    const tx = require('./patientApi').mapWalletCreditRow({
+      id: 'w2',
+      transaction_type: 'cancellation_credit',
+      amount: '30000.00',
+      created_at: '2026-11-19T10:12:00.000Z',
+    });
+    expect(tx).toMatchObject({ id: 'wallet-w2', label: "Crédit d'annulation", amount: 30000 });
+  });
+});
+
+describe('getWallet avec avoirs noshow_credit', () => {
+  const fromMock = jest.fn();
+  let walletResult: { data: unknown; error: unknown } | undefined;
+  beforeEach(() => {
+    jest.resetModules();
+    jest.clearAllMocks();
+    fromMock.mockImplementation((table: string) => ({
+      select: () => {
+        const q: any = {};
+        q.eq = () => q;
+        q.in = () => q;
+        q.order = () => q;
+        q.limit = () =>
+          Promise.resolve(
+            table === 'patient_wallet_transactions'
+              ? walletResult
+              : {
+                  data: [{ id: 'pay', amount: 1_000_000, status: 'SUCCESS', created_at: '2026-11-10T10:00:00.000Z' }],
+                  error: null,
+                },
+          );
+        return q;
+      },
+    }));
+    jest.doMock('@/lib/supabase', () => ({ supabase: { from: fromMock }, supabasePublic: null, supabaseConfigured: true }));
+  });
+  afterEach(() => jest.dontMock('@/lib/supabase'));
+
+  it('fusionne les avoirs noshow_credit (seulement) dans l’historique, du plus récent au plus ancien', async () => {
+    walletResult = {
+      data: [
+        { id: 'c1', transaction_type: 'noshow_credit', amount: 10000, created_at: '2026-11-16T10:00:00.000Z' },
+        { id: 'b1', transaction_type: 'booking_debit', amount: -5000, created_at: '2026-11-16T11:00:00.000Z' },
+        { id: 'a1', transaction_type: 'cancellation_credit', amount: 7000, created_at: '2026-11-15T10:00:00.000Z' },
+      ],
+      error: null,
+    };
+    const wallet = await require('./patientApi').getWallet('pat-1');
+    expect(fromMock).toHaveBeenCalledWith('patient_wallet_transactions');
+    expect(wallet.transactions.map((t: { id: string }) => t.id)).toEqual(['wallet-c1', 'wallet-a1', 'pay']);
+    expect(wallet.transactions[1]).toMatchObject({ label: "Crédit d'annulation", amount: 7000 });
+    expect(wallet.transactions[0]).toMatchObject({ label: 'Remboursement : médecin absent', amount: 10000 });
+  });
+
+  it('une erreur sur les avoirs (RLS) n’empêche pas d’afficher les paiements', async () => {
+    walletResult = { data: null, error: { code: '42501', message: 'denied' } };
+    const wallet = await require('./patientApi').getWallet('pat-1');
+    expect(wallet.transactions.map((t: { id: string }) => t.id)).toEqual(['pay']);
   });
 });
 
@@ -516,8 +635,16 @@ describe('getWallet embed fallback (PGRST200: relationship not found)', () => {
     jest.clearAllMocks();
     selects.length = 0;
     results.length = 0;
-    fromMock.mockImplementation(() => ({
+    fromMock.mockImplementation((table: string) => ({
       select: (sel: string) => {
+        if (table === 'patient_wallets') {
+          const w: any = { eq: () => Promise.resolve({ data: [{ balance: '5000.00', currency: 'CDF' }], error: null }) };
+          return w;
+        }
+        if (table === 'patient_wallet_transactions') {
+          const w: any = { eq: () => w, in: () => w, order: () => w, limit: () => Promise.resolve({ data: [], error: null }) };
+          return w;
+        }
         selects.push(sel);
         const q: any = {};
         q.eq = () => q;
@@ -541,7 +668,7 @@ describe('getWallet embed fallback (PGRST200: relationship not found)', () => {
     expect(selects).toHaveLength(2);
     expect(selects[0]).toContain('provider_identity');
     expect(selects[1]).not.toContain('provider_identity');
-    expect(wallet.balance).toBe(1000);
+    expect(wallet.balance).toBe(5000); // solde = patient_wallets.balance (CDF)
     expect(wallet.transactions).toHaveLength(1);
     expect(wallet.transactions[0].method).toBeUndefined();
   });
@@ -589,9 +716,9 @@ describe('shouldHideCommercialInfo', () => {
 });
 
 describe('public doctor catalog (public_provider_listing)', () => {
-  const LIST_SELECT = 'id, first_name, last_name, avatar_url, specialty_labels, consultation_fee, currency_code, city, rating';
+  const LIST_SELECT = 'id, first_name, last_name, avatar_url, specialty_labels, consultation_fee, currency_code, city, rating, accepts_children';
   const DETAIL_SELECT =
-    'id, first_name, last_name, avatar_url, bio, years_of_experience, qualifications, languages, country_id, city, rating, total_consultations, availability_status, specialty_id, specialty_labels, consultation_fee, currency_code';
+    'id, first_name, last_name, avatar_url, bio, years_of_experience, qualifications, languages, country_id, city, rating, total_consultations, availability_status, specialty_id, specialty_labels, consultation_fee, currency_code, accepts_children';
 
   const sessionOrder = jest.fn();
   const sessionSelect = jest.fn();
@@ -653,6 +780,20 @@ describe('public doctor catalog (public_provider_listing)', () => {
     jest.dontMock('@/lib/supabase');
   });
 
+  it('filter "Consultations pour enfants": only accepts_children = true is requested from the view', async () => {
+    const { getDoctors } = require('./patientApi');
+    publicEq.mockReturnValue({ order: publicOrder });
+    await getDoctors({ acceptsChildren: true });
+    expect(publicEq).toHaveBeenCalledWith('accepts_children', true);
+    expect(publicOrder).toHaveBeenCalledWith('rating', { ascending: false });
+  });
+
+  it('without the children filter, accepts_children is not filtered on', async () => {
+    const { getDoctors } = require('./patientApi');
+    await getDoctors();
+    expect(publicEq).not.toHaveBeenCalled();
+  });
+
   it('reads public_provider_listing (never users) with the exact columns, best rated first', async () => {
     const { getDoctors } = require('./patientApi');
     await getDoctors();
@@ -697,7 +838,7 @@ describe('public doctor catalog (public_provider_listing)', () => {
     });
     expect(doctors[1]).toMatchObject({
       id: 'd2',
-      specialty: 'Médecin',
+      specialty: 'Praticien',
       city: '',
       fee: null,
       currencyCode: null,
@@ -714,8 +855,8 @@ describe('public doctor catalog (public_provider_listing)', () => {
     [{ en: 'General medicine' }, 'General medicine'],
     [{ fr: '', en: 'Pediatrics' }, 'Pediatrics'],
     [[{ fr: 'Pédiatrie' }, { fr: 'Nutrition' }], 'Pédiatrie · Nutrition'],
-    [{}, 'Médecin'],
-    [{ fr: 42 }, 'Médecin'],
+    [{}, 'Praticien'],
+    [{ fr: 42 }, 'Praticien'],
   ])('renders a locale-keyed specialty label %j as a plain string', async (labels, expected) => {
     sessionOrder.mockResolvedValue({ data: [{ ...rows[0], specialty_labels: labels }], error: null });
     const { getDoctors } = require('./patientApi');
@@ -914,5 +1055,18 @@ describe('patient service source guard', () => {
     for (const embed of embeds) {
       expect(embed).not.toMatch(/\b(email|phone)\b/);
     }
+  });
+});
+
+describe('pickWalletBalance (patient_wallets)', () => {
+  const { pickWalletBalance } = require('./patientApi');
+  it('lit la colonne balance de la ligne CDF, en unité principale (NUMERIC renvoyé en chaîne)', () => {
+    expect(pickWalletBalance([{ balance: '5000.00', currency: 'CDF' }])).toBe(5000);
+    expect(pickWalletBalance([{ balance: 12, currency: 'USD' }, { balance: 5000, currency: 'CDF' }])).toBe(5000);
+  });
+  it('0 sans ligne ou sans CDF', () => {
+    expect(pickWalletBalance([])).toBe(0);
+    expect(pickWalletBalance(null)).toBe(0);
+    expect(pickWalletBalance([{ balance: 12, currency: 'USD' }])).toBe(0);
   });
 });
