@@ -1,17 +1,28 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Coins } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
+import { Card } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { useAuth } from '@/contexts/AuthContext';
+import { useAsync } from '@/hooks/useAsync';
+import { getProviderFee } from '@/services/providerFee';
+import { formatAmountInCurrency } from '@/utils/format';
 import { useT } from '@/i18n';
 
-/**
- * Aucune source réelle de tarif ni d'écriture n'est branchée côté application : cet écran n'affiche
- * ni tarif, ni calcul de frais, ni bouton d'enregistrement (accessible uniquement par lien profond).
- */
+/** Tarif fixé par la plateforme et montant net perçu : lecture seule, rien n'est modifiable ici. */
 export default function FeeScreen() {
   const t = useT();
+  const { user } = useAuth();
+  const uid = user?.id ?? '';
+  const { data, loading, error } = useAsync(() => getProviderFee(uid), [uid]);
+  const amount = (value: number | null | undefined) =>
+    value === null || value === undefined ? t('Non disponible') : formatAmountInCurrency(value, data?.currency);
+  const percent =
+    data?.feePercent === null || data?.feePercent === undefined
+      ? t('Non disponible')
+      : `${Math.round(data.feePercent * 1000) / 10} %`;
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
@@ -21,13 +32,26 @@ export default function FeeScreen() {
         </Pressable>
         <Text className="font-sans-bold text-lg text-ink">{t('Tarif consultation')}</Text>
       </View>
-      <View className="flex-1 items-center justify-center px-8">
-        <View className="w-16 h-16 rounded-full bg-accent-50 items-center justify-center mb-5">
-          <Coins color={colors.accent} size={28} />
-        </View>
-        <Text className="font-sans text-base text-ink text-center" style={{ lineHeight: 24 }}>
-          {t("La gestion du tarif sera bientôt disponible dans l'application.")}
-        </Text>
+      <View className="px-5 pt-2">
+        {loading ? <ActivityIndicator color={colors.accent} /> : null}
+        {error ? <Text className="font-sans-semibold text-sm text-danger mb-3">{error}</Text> : null}
+        {!loading && !error ? (
+          <>
+            {[
+              { label: t('Tarif de la consultation'), value: amount(data?.gross) },
+              { label: t('Frais de service de la plateforme'), value: percent },
+              { label: t('Montant net perçu'), value: amount(data?.net) },
+            ].map((row) => (
+              <Card key={row.label} className="mb-3">
+                <Text className="font-sans text-xs text-muted">{row.label}</Text>
+                <Text className="font-serif-bold text-2xl text-ink mt-1">{row.value}</Text>
+              </Card>
+            ))}
+            <Text className="font-sans text-sm text-muted">
+              {t('Le tarif est fixé par la plateforme et ne peut pas être modifié ici.')}
+            </Text>
+          </>
+        ) : null}
       </View>
     </SafeAreaView>
   );

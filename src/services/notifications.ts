@@ -93,7 +93,7 @@ function routeByActionUrl(url: string | null | undefined, role: 'patient' | 'pro
   const view = /^\/\?view=([a-z-]+)/.exec(url ?? '')?.[1];
   if (role === 'patient') {
     if (view === 'my-consultations') return '/(patient)/appointments';
-    if (view === 'my-prescriptions') return '/records';
+    if (view === 'my-prescriptions') return '/prescriptions';
   }
   return null;
 }
@@ -105,7 +105,7 @@ function routeByType(type: string, role: 'patient' | 'provider'): string | null 
       case 'consultation_reminder':
         return '/(patient)/appointments';
       case 'prescription_issued':
-        return '/records';
+        return '/prescriptions';
       case 'provider_absent':
       case 'cancellation_credit':
         return '/(patient)/wallet';

@@ -7,6 +7,7 @@ import {
   CalendarClock,
   CalendarOff,
   ChevronRight,
+  Coins,
   FolderHeart,
   Info,
   Star,
@@ -42,6 +43,7 @@ const SHORTCUTS: { label: string; icon: typeof Users; href: Href }[] = [
   { label: 'Patients', icon: Users, href: '/(provider)/patients' },
   { label: 'Dossiers', icon: FolderHeart, href: '/(provider)/records' },
   { label: 'Abonnement', icon: Wallet, href: '/provider/subscription' },
+  { label: 'Tarif consultation', icon: Coins, href: '/provider/fee' },
 ];
 
 const ALERT_STYLE = {
