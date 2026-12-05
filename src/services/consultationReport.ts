@@ -4,8 +4,8 @@ import { calculateAge } from './providerApi';
 
 /* ------------------------------------------------------------------------------------------------
  * Rapport de consultation du prestataire (palier 1) : texte libre dans `consultations.notes`,
- * `diagnosis` et `prescription` (même contrat que le web, `saveConsultationNotes`). Aucune ordonnance
- * structurée (table `prescriptions`) : ce service n'y touche pas. La saisie a posteriori n'a pas de limite
+ * `diagnosis` et `prescription` (même contrat que le web, `saveConsultationNotes`). L'ordonnance
+ * structurée (table `prescriptions`) relève de `prescriptionWriter.ts` : ce service n'y touche pas. La saisie a posteriori n'a pas de limite
  * de temps côté serveur (RLS UPDATE : `doctor_id = auth.uid()`, sans condition de statut).
  * Les contenus (données de santé) ne sont jamais journalisés.
  * ---------------------------------------------------------------------------------------------- */

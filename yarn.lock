@@ -4662,6 +4662,11 @@ expo-constants@~57.0.25:
   dependencies:
     "@expo/env" "~2.4.4"
 
+expo-crypto@~57.0.4:
+  version "57.0.4"
+  resolved "https://registry.yarnpkg.com/expo-crypto/-/expo-crypto-57.0.4.tgz#323dd2d7bffc978886c687e9da7f4637116abe43"
+  integrity sha512-LqMMs/N6wvwZyw4deVmcl3AgXgqMwCVQ9WyWf2eaWyrk99TXSKk5da3QspiLOOjnn5Qv9f8C50cDNuoyLThpdw==
+
 expo-dev-client@~57.0.19:
   version "57.0.19"
   resolved "https://registry.npmjs.org/expo-dev-client/-/expo-dev-client-57.0.19.tgz"
