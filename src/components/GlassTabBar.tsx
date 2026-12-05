@@ -13,7 +13,8 @@ import { useT } from '@/i18n';
 export function GlassTabBar({
   state,
   descriptors,
-  navigation,
+  emitter,
+  navigateToTab,
   tint = colors.primary,
 }: BottomTabBarProps & { tint?: string }) {
   const insets = useSafeAreaInsets();
@@ -40,15 +41,15 @@ export function GlassTabBar({
           const color = focused ? tint : colors.muted;
 
           const onPress = () => {
-            const event = navigation.emit({
+            const event = emitter.emit({
               type: 'tabPress',
               target: route.key,
               canPreventDefault: true,
             });
-            if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+            if (!focused && !event.defaultPrevented) navigateToTab(route.key);
           };
           const onLongPress = () =>
-            navigation.emit({ type: 'tabLongPress', target: route.key });
+            emitter.emit({ type: 'tabLongPress', target: route.key });
 
           return (
             <Pressable
