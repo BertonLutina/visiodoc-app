@@ -1024,4 +1024,5 @@ export const en: Record<string, string> = {
   "Votre compte doit être validé avant de pouvoir signer une ordonnance.": "Your account must be validated before you can sign a prescription.",
   "Le patient, le praticien et la consultation d'une ordonnance ne peuvent pas être modifiés.": "The patient, provider and consultation of a prescription cannot be changed.",
   "Cette ordonnance n'est plus un brouillon. Rechargez la page.": "This prescription is no longer a draft. Reload the page.",
+  "ou": "or",
 };

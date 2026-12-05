@@ -18,21 +18,25 @@ le code (branche `dev`) et le dépôt backend `mackrizo/visiodoc243`, branche `b
 
 | État | Nombre | Numéros |
 |---|---|---|
-| Présent dans le code, à tester puis clôturer | 16 | 3, 11 à 17, 19, 22, 23, 25 à 29 |
+| Présent dans le code, à tester puis clôturer | 17 | 3, 7, 11 à 17, 19, 22, 23, 25 à 29 |
 | Codé le 5 déc., fusionné dans `main` (PR #30) | 3 | 4, 6, 24 |
-| Codé le 5 déc. (branche `feat/ordonnance-praticien`) | 1 | 8 |
-| À coder, faisable maintenant | 1 | 2 |
-| Bloqué par une décision ou un contrat serveur | 4 | 1, 7, 18, 20 |
+| Codé le 5 déc., fusionné dans `main` (PR #31) | 1 | 8 |
+| Codé le 5 déc. (branche `chore/expo-sdk-58`) | 1 | 2 |
+| Bloqué par une décision ou un contrat serveur | 3 | 1, 18, 20 |
 | Hors code mobile, ou à faire en dernier | 4 | 5, 9, 10, 21 |
 
-## A. À coder maintenant
-
-### 2. Migration Expo SDK 57 → 58.0.25 (P2, cible 15 déc.) — lot séparé
-- Aucune nouvelle fonctionnalité dans ce lot. Branche dédiée, `npx expo install --fix`, tests, build EAS, parcours sur UAT.
-- Les PR Dependabot #24 à #29 sont à traiter avec ce lot (ne pas fusionner #28 seule : paquet SDK 58).
-- **À confirmer** : la date cible.
-
 ## B. Codé le 5 décembre
+
+### 2. Migration Expo SDK 57 → 58 (P2, cible 15 déc.)
+Expo `58.1.1` (version recommandée par Expo, plus récente que le 58.0.25 du ticket), React Native `0.88.1`, React `19.3.0`.
+Adaptations : barre d'onglets (`emitter` / `navigateToTab`), écran de paiement (événement `beforeRemove` supprimé),
+routes web asynchrones désactivées (erreur « Requiring unknown module » à l'export), `react-test-renderer` ajouté.
+Vérifié : tests, types (2 erreurs préexistantes), bundles iOS, Android et web, `expo-doctor` 19/20 (reste : `eas-cli`
+en dépendance, déjà là avant), connexion et onglets praticien sur le web en démonstration.
+**Reste** : nouveau build EAS et parcours complet sur appareil, UAT : onglets natifs iOS, paiement, appel vidéo
+(`react-native-webview` passe en 14), notifications, build Android de production (R8 activé par défaut). La PR
+Dependabot #28 et une partie de #24 et #25 deviennent sans objet.
+**Attention** : en SDK 58, le `.env` local entre dans un export même avec une variable vide ou `EXPO_NO_DOTENV=1`.
 
 ### 8. Ordonnance structurée par le praticien, adulte et enfant (P4)
 Écran « Ordonnance numérique », ouvert depuis le rapport de consultation : patient ou enfant (âge, poids, allergies),
@@ -67,6 +71,7 @@ frais du pays (`payment_fee_config`), net = tarif × (1 − frais), comme le cal
 | N° | Tâche | Où | Scénario de test |
 |---|---|---|---|
 | 3 | Revue et fusion des PR | PR #1 à #13 toutes fusionnées | Rien à tester ; clôturer |
+| 7 | Griser l'analyse IA (MOB-1011-1) | `(provider)/profile` : « Analyse IA, bientôt disponible », désactivée | Vérifier qu'elle est grisée et sans action |
 | 11 | Médecin : connexion par téléphone | `(auth)/phone-login` (rôle praticien) | Code reçu, accès à l'espace praticien |
 | 12 | Médecin : démarrer et noter | `call/[room]`, `provider/consultation-report/[id]` | Rejoindre, rédiger, terminer |
 | 13 | Médecin : dossiers médicaux | `patient/[id]`, `patient/record-form` | Créer, modifier, archiver |
@@ -89,7 +94,6 @@ frais du pays (`payment_fee_config`), net = tarif × (1 − frais), comme le cal
 |---|---|---|
 | 1 | Discussion pièces jointes | Les 7 points du ticket (qui envoie, quoi, quand, qui voit, qui supprime, formats, maintenant ou plus tard) |
 | 18 | Patient : analyse IA des symptômes | Quel service serveur appeler ? Le guide n'en décrit aucun |
-| 7 | Griser l'analyse IA (MOB-1011-1) | Aucune entrée IA n'existe côté praticien : à faire avec la 18 |
 | 20 | Patient : recharge du portefeuille | Le portefeuille patient est un avoir ; aucun contrat de recharge patient. Les boutons « Recharger » et « Envoyer » ne font rien : les construire ou les retirer ? |
 
 ## E. Hors code mobile ou en dernier
@@ -107,5 +111,5 @@ frais du pays (`payment_fee_config`), net = tarif × (1 − frais), comme le cal
 2. Relire la branche `feat/ordonnance-praticien` (tâche 8).
 3. Tâches 8 et 4 : tester sur UAT une vraie ordonnance, de la signature au scan du QR.
 4. Passe de test sur appareil de la section C ; clôturer dans Planii ce qui passe, ouvrir un bug sinon (WhatsApp en premier).
-5. Tâche 2 (Expo 58) avant le 15 décembre.
+5. Tâche 2 (Expo 58) : build EAS et test sur appareil avant le 15 décembre.
 6. Tâche 10 (Jitsi), en dernier.

@@ -1024,4 +1024,5 @@ export const ln: Record<string, string> = {
   "Votre compte doit être validé avant de pouvoir signer une ordonnance.": "Compte na yo esengeli kondimama liboso ya kosinya mokanda.",
   "Le patient, le praticien et la consultation d'une ordonnance ne peuvent pas être modifiés.": "Mobeli, monganga mpe consultation ya mokanda ekoki kobongwana te.",
   "Cette ordonnance n'est plus un brouillon. Rechargez la page.": "Mokanda oyo ezali lisusu brouillon te. Fungola lisusu lokasa.",
+  "ou": "to",
 };
