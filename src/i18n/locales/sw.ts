@@ -1024,4 +1024,5 @@ export const sw: Record<string, string> = {
   "Votre compte doit être validé avant de pouvoir signer une ordonnance.": "Akaunti yako lazima ithibitishwe kabla ya kutia sahihi maagizo.",
   "Le patient, le praticien et la consultation d'une ordonnance ne peuvent pas être modifiés.": "Mgonjwa, daktari na ushauri wa maagizo haviwezi kubadilishwa.",
   "Cette ordonnance n'est plus un brouillon. Rechargez la page.": "Maagizo haya si rasimu tena. Pakia ukurasa upya.",
+  "ou": "au",
 };
