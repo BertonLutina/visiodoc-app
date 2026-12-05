@@ -19,18 +19,13 @@ le code (branche `dev`) et le dépôt backend `mackrizo/visiodoc243`, branche `b
 | État | Nombre | Numéros |
 |---|---|---|
 | Présent dans le code, à tester puis clôturer | 16 | 3, 11 à 17, 19, 22, 23, 25 à 29 |
-| Codé le 5 déc. (branche `feat/mobile-taches-ouvertes`) | 3 | 4, 6, 24 |
-| À coder, faisable maintenant | 2 | 2, 8 |
+| Codé le 5 déc., fusionné dans `main` (PR #30) | 3 | 4, 6, 24 |
+| Codé le 5 déc. (branche `feat/ordonnance-praticien`) | 1 | 8 |
+| À coder, faisable maintenant | 1 | 2 |
 | Bloqué par une décision ou un contrat serveur | 4 | 1, 7, 18, 20 |
 | Hors code mobile, ou à faire en dernier | 4 | 5, 9, 10, 21 |
 
 ## A. À coder maintenant
-
-### 8. Ordonnance structurée par le praticien, adulte et enfant (P4, taille L) — après la 4
-- **À faire** : brouillon, lignes de médicaments, signature ; au nom de l'enfant avec âge, poids, allergies ; appel à
-  `notify-prescription-issued`.
-- **Règles serveur** (`20261119300000`) : seulement pour un patient déjà consulté ; signature réservée à un praticien validé.
-- **À confirmer** : que cette migration est appliquée sur UAT ; jusqu'à quand après la consultation on peut prescrire.
 
 ### 2. Migration Expo SDK 57 → 58.0.25 (P2, cible 15 déc.) — lot séparé
 - Aucune nouvelle fonctionnalité dans ce lot. Branche dédiée, `npx expo install --fix`, tests, build EAS, parcours sur UAT.
@@ -38,6 +33,16 @@ le code (branche `dev`) et le dépôt backend `mackrizo/visiodoc243`, branche `b
 - **À confirmer** : la date cible.
 
 ## B. Codé le 5 décembre
+
+### 8. Ordonnance structurée par le praticien, adulte et enfant (P4)
+Écran « Ordonnance numérique », ouvert depuis le rapport de consultation : patient ou enfant (âge, poids, allergies),
+recherche au catalogue ou saisie libre, brouillon, signature définitive avec confirmation, puis
+`notify-prescription-issued`. Même contrat que le web UAT (numéro `RX-AAAAMMJJ-NNNN`, hash SHA-256 d'un jeton aléatoire).
+Différences voulues : aucune posologie préremplie ; le champ texte libre « prescription » du rapport n'est pas réécrit.
+Bibliothèque ajoutée : `expo-crypto` (module natif : **nouveau build de développement nécessaire**).
+Vérifié : tests unitaires et affichage web en mode démonstration.
+**Reste** : sur UAT, créer et signer avec un praticien validé, vérifier la règle « patient déjà consulté »
+(migration `20261119300000`), la notification et le QR ; test sur appareil. Le web ne fixe pas de date d'expiration.
 
 ### 4. Ordonnances et QR code (P3)
 Liste « Mes ordonnances » (bouton dans le dossier médical, et notification « ordonnance émise ») et détail avec
@@ -99,9 +104,8 @@ frais du pays (`payment_fee_config`), net = tarif × (1 − frais), comme le cal
 ## Plan
 
 1. Passer l'environnement local sur UAT et obtenir les comptes de test.
-2. Relire la branche `feat/mobile-taches-ouvertes` (tâches 4, 6 et 24).
-3. Tâche 4 : tester sur UAT une vraie ordonnance et son QR.
+2. Relire la branche `feat/ordonnance-praticien` (tâche 8).
+3. Tâches 8 et 4 : tester sur UAT une vraie ordonnance, de la signature au scan du QR.
 4. Passe de test sur appareil de la section C ; clôturer dans Planii ce qui passe, ouvrir un bug sinon (WhatsApp en premier).
 5. Tâche 2 (Expo 58) avant le 15 décembre.
-6. Tâche 8 (ordonnance praticien).
-7. Tâche 10 (Jitsi), en dernier.
+6. Tâche 10 (Jitsi), en dernier.
