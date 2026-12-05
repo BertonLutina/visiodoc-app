@@ -119,7 +119,7 @@ describe('handleNotificationResponse', () => {
     const navigate = jest.fn();
     handleNotificationResponse(response({ type: 'prescription_issued', notificationId: 'n-1' }), 'patient', navigate);
     expect(mockMarkRead).toHaveBeenCalledWith('n-1');
-    expect(navigate).toHaveBeenCalledWith('/records');
+    expect(navigate).toHaveBeenCalledWith('/prescriptions');
   });
 
   it('route selon le rôle prestataire', () => {

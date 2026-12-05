@@ -1,0 +1,107 @@
+# VisioDoc mobile : les 29 tâches ouvertes de Berton
+
+État au 5 décembre 2026. Sources : Planii (projet VisioDoc, filtre « Berton » : 21 « À faire », 8 « En cours »),
+le [guide d'intégration mobile (Notion)](https://app.notion.com/p/Guide-d-int-gration-mobile-UAT-40e758ac117381dd892afbc1307da354),
+le code (branche `dev`) et le dépôt backend `mackrizo/visiodoc243`, branche `backend-sync`.
+
+« Présent dans le code » veut dire que l'écran ou le service existe. **Rien n'a été testé sur appareil ni contre le serveur.**
+
+## À régler avant tout test
+
+- **`.env` pointe sur la Production** (`cftqxuxhsellvquidpxr`). Le guide interdit tout test sur Pro. Il faut y mettre
+  l'URL UAT (`https://pslypdfjmjetjhtpzwip.supabase.co`) et la clé anonyme UAT.
+- **Connexion WhatsApp : codée, pas prouvée.** L'app appelle `signInWithOtp` ; le serveur (`auth-send-sms-hook`)
+  envoie le code par WhatsApp (Labelflow). La PR #18 indique qu'aucun envoi réel n'a été testé, et qu'un numéro hors
+  +243 peut encore recevoir un SMS. Test à faire sur UAT avec un vrai numéro.
+
+## Résumé
+
+| État | Nombre | Numéros |
+|---|---|---|
+| Présent dans le code, à tester puis clôturer | 16 | 3, 11 à 17, 19, 22, 23, 25 à 29 |
+| Codé le 5 déc. (branche `feat/mobile-taches-ouvertes`) | 3 | 4, 6, 24 |
+| À coder, faisable maintenant | 2 | 2, 8 |
+| Bloqué par une décision ou un contrat serveur | 4 | 1, 7, 18, 20 |
+| Hors code mobile, ou à faire en dernier | 4 | 5, 9, 10, 21 |
+
+## A. À coder maintenant
+
+### 8. Ordonnance structurée par le praticien, adulte et enfant (P4, taille L) — après la 4
+- **À faire** : brouillon, lignes de médicaments, signature ; au nom de l'enfant avec âge, poids, allergies ; appel à
+  `notify-prescription-issued`.
+- **Règles serveur** (`20261119300000`) : seulement pour un patient déjà consulté ; signature réservée à un praticien validé.
+- **À confirmer** : que cette migration est appliquée sur UAT ; jusqu'à quand après la consultation on peut prescrire.
+
+### 2. Migration Expo SDK 57 → 58.0.25 (P2, cible 15 déc.) — lot séparé
+- Aucune nouvelle fonctionnalité dans ce lot. Branche dédiée, `npx expo install --fix`, tests, build EAS, parcours sur UAT.
+- Les PR Dependabot #24 à #29 sont à traiter avec ce lot (ne pas fusionner #28 seule : paquet SDK 58).
+- **À confirmer** : la date cible.
+
+## B. Codé le 5 décembre
+
+### 4. Ordonnances et QR code (P3)
+Liste « Mes ordonnances » (bouton dans le dossier médical, et notification « ordonnance émise ») et détail avec
+médicaments et QR vers `https://visiodoc.cd/?verify_rx=<qr_token_hash>`. QR seulement si l'ordonnance est signée, émise
+ou partiellement délivrée, et non échue. Bibliothèque ajoutée : `react-native-qrcode-svg`.
+Vérifié : tests unitaires et affichage web en mode démonstration.
+**Reste** : sur UAT, une vraie ordonnance, puis le scan du QR vers la page de vérification ; test sur appareil.
+
+### 6. Pièces jointes : 6 formats, 10 Mo (P4)
+Sélecteur limité à PDF, JPEG, PNG, WebP, HEIC, HEIF ; refus avant envoi au-delà de 10 Mo ; refus du serveur traduit.
+Le ticket disait qu'aucun écran n'envoyait de fichier : le formulaire praticien (`record-form.tsx`) le fait.
+**Reste** : test sur appareil.
+
+### 24. Tarif et montant net du praticien (P6)
+Écran « Tarif consultation » (lecture seule), accessible depuis l'accueil praticien : tarif (`public_provider_listing`),
+frais du pays (`payment_fee_config`), net = tarif × (1 − frais), comme le calcul serveur d'absence.
+**À confirmer avec Chris** : l'exemple de l'admin web dit que le patient paie tarif × (1 + frais), ce qui contredit la déduction.
+**Reste** : vérifier sur UAT qu'un praticien peut lire sa ligne de frais.
+
+## C. Présent dans le code : à tester sur UAT puis clôturer
+
+| N° | Tâche | Où | Scénario de test |
+|---|---|---|---|
+| 3 | Revue et fusion des PR | PR #1 à #13 toutes fusionnées | Rien à tester ; clôturer |
+| 11 | Médecin : connexion par téléphone | `(auth)/phone-login` (rôle praticien) | Code reçu, accès à l'espace praticien |
+| 12 | Médecin : démarrer et noter | `call/[room]`, `provider/consultation-report/[id]` | Rejoindre, rédiger, terminer |
+| 13 | Médecin : dossiers médicaux | `patient/[id]`, `patient/record-form` | Créer, modifier, archiver |
+| 14 | Médecin : profil | `profile-edit`, `provider/specializations`, `specialty-change` | Modifier et relire |
+| 15 | Médecin : liste des patients | `(provider)/patients` | Liste et fiche, adulte et enfant |
+| 16 | Médecin : abonnement | `provider/subscription` | Paiement ; vérifier quand « bientôt disponible » s'affiche. Mobile Money = débit réel, même sur UAT |
+| 17 | Médecin : statut de validation | `accessPolicy.ts`, accueil praticien | Les 7 valeurs de `doctor_status` |
+| 19 | Patient : portefeuille | `(patient)/wallet` | Solde et historique après un crédit |
+| 22 | Médecin : agenda | `(provider)/consultations` | Aujourd'hui et à venir |
+| 23 | Médecin : connexion | `(auth)/login-provider` | E-mail, téléphone, WhatsApp |
+| 25 | Médecin : disponibilités et congés | `provider/availability`, `availability-overrides` | Créneau visible côté patient |
+| 26 | Médecin : inscription | `(auth)/register-provider` | Genre, licence, documents |
+| 27 | Médecin : tableau de bord | `(provider)/index` | Chiffres cohérents avec le web |
+| 28 | Patient : connexion par téléphone | `(auth)/phone-login` | Code, délai de 60 s, e-mail et mot de passe |
+| 29 | Patient : tableau de bord | `(patient)/index` | Prochaine consultation et statistiques |
+
+## D. Bloqué : une réponse de Chris est nécessaire
+
+| N° | Tâche | Question |
+|---|---|---|
+| 1 | Discussion pièces jointes | Les 7 points du ticket (qui envoie, quoi, quand, qui voit, qui supprime, formats, maintenant ou plus tard) |
+| 18 | Patient : analyse IA des symptômes | Quel service serveur appeler ? Le guide n'en décrit aucun |
+| 7 | Griser l'analyse IA (MOB-1011-1) | Aucune entrée IA n'existe côté praticien : à faire avec la 18 |
+| 20 | Patient : recharge du portefeuille | Le portefeuille patient est un avoir ; aucun contrat de recharge patient. Les boutons « Recharger » et « Envoyer » ne font rien : les construire ou les retirer ? |
+
+## E. Hors code mobile ou en dernier
+
+| N° | Tâche | Condition |
+|---|---|---|
+| 5 | POC agent WhatsApp (n8n + Meta) | Accès au n8n de Chris et au numéro de test Meta ; UAT uniquement |
+| 9 | Liens App Store et Google Play | Attend la publication (Chris) |
+| 10 | Essai SDK natif Jitsi (2 à 3 jours) | Build de développement, appareils réels, consultation de test positionnée sur UAT |
+| 21 | Transcription d'appel | Étude chiffrée seulement, hors MVP |
+
+## Plan
+
+1. Passer l'environnement local sur UAT et obtenir les comptes de test.
+2. Relire la branche `feat/mobile-taches-ouvertes` (tâches 4, 6 et 24).
+3. Tâche 4 : tester sur UAT une vraie ordonnance et son QR.
+4. Passe de test sur appareil de la section C ; clôturer dans Planii ce qui passe, ouvrir un bug sinon (WhatsApp en premier).
+5. Tâche 2 (Expo 58) avant le 15 décembre.
+6. Tâche 8 (ordonnance praticien).
+7. Tâche 10 (Jitsi), en dernier.

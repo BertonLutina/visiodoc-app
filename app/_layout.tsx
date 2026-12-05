@@ -59,6 +59,8 @@ function AppShell() {
       <Stack.Screen name="doctor/[id]" options={{ presentation: 'card' }} />
       <Stack.Screen name="patient/[id]" options={{ presentation: 'card' }} />
       <Stack.Screen name="records" />
+      <Stack.Screen name="prescriptions/index" />
+      <Stack.Screen name="prescriptions/[id]" />
       <Stack.Screen name="provider/availability" />
       <Stack.Screen name="provider/fee" />
       <Stack.Screen name="provider/consultation-report/[id]" />
