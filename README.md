@@ -36,6 +36,9 @@ nécessitent un **dev build** (`npx expo prebuild` + EAS/local) ; Expo Go ne suf
 `npx eas build -p ios --profile preview-simulator`, puis `npx eas build:run -p ios --latest`. Un iPhone réel
 demande un `.ipa` (`preview` ou `development-device`).
 
+Chaque profil de base indique son `environment` EAS, hérité par les profils dérivés. Sans lui, un build à
+distribution interne comme `production-apk` recevrait les variables `preview` (clé UAT sur l'URL Production).
+
 Aucun test, compte factice ni paiement d'essai sur Production. Les variables ci-dessous sont à définir
 dans EAS (`eas env:create` ou le tableau de bord, **une valeur par environnement** `development` /
 `preview` / `production`) **avant** de lancer un build. Ne jamais les écrire dans le dépôt.

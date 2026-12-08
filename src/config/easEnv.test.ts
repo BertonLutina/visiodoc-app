@@ -82,6 +82,21 @@ describe('eas.json : séparation UAT / Production', () => {
     expect(profile.developmentClient).toBeUndefined();
   });
 
+  // Sans `environment`, EAS donne à un build interne les variables `preview` : production-apk recevait la clé UAT.
+  it.each([
+    ['development', 'development'],
+    ['development-device', 'development'],
+    ['preview', 'preview'],
+    ['preview-simulator', 'preview'],
+    ['production', 'production'],
+    ['production-apk', 'production'],
+  ])('%s prend les variables EAS de %s', (name, expected) => {
+    type Profile = { extends?: string; environment?: string };
+    const environment = (profile?: Profile): string | undefined =>
+      profile?.environment ?? (profile?.extends ? environment(eas.build[profile.extends] as Profile) : undefined);
+    expect(environment(eas.build[name] as Profile)).toBe(expected);
+  });
+
   it.each(['development', 'preview', 'production'])('%s : EXPO_PUBLIC_SUPABASE_URL est en https://', (profile) => {
     expect(env(profile).EXPO_PUBLIC_SUPABASE_URL.startsWith('https://')).toBe(true);
   });
