@@ -4667,7 +4667,7 @@ expo-blur@~57.0.3:
   resolved "https://registry.npmjs.org/expo-blur/-/expo-blur-57.0.3.tgz"
   integrity sha512-uyBeJwxIuXzWXXNrnRub5pcF8VzQsiOz0VBTWDpMG2UztmaFyfAz6pI/GCwRtWpHhiOpLoJj79WLdg1GMB+9cg==
 
-expo-constants@~57.0.18, expo-constants@~57.0.19, expo-constants@~57.0.25:
+expo-constants@~57.0.19, expo-constants@~57.0.24, expo-constants@~57.0.25:
   version "57.0.25"
   resolved "https://registry.yarnpkg.com/expo-constants/-/expo-constants-57.0.25.tgz#96c853505cdbfc4890ac05b06f7260db8d83aa6f"
   integrity sha512-guFeTSjBaOSQpmuEhveWfC9aAPQp8M8F9gbIoOju/FZbhwULTDymS/l0ZfqxR16KuaDf1y090jJ5TUbOYkNo5w==
@@ -4769,12 +4769,12 @@ expo-keep-awake@~57.0.2:
   resolved "https://registry.npmjs.org/expo-keep-awake/-/expo-keep-awake-57.0.2.tgz"
   integrity sha512-GqgH746wtJImmsbyHmCQoi7cOslKuWQBbJHXr53S35Bpf5UvxCAztvnitUEd7D0QvFN2rvkOhylbZpgZZfBLlQ==
 
-expo-linking@~57.0.10:
-  version "57.0.10"
-  resolved "https://registry.npmjs.org/expo-linking/-/expo-linking-57.0.10.tgz"
-  integrity sha512-RzRi4l4pIYzjgoCJKnqkO+lUI+M2YX6qgcMIQkIbLAXdcWrykBoKYwHGlmAkdFHQm89GaYcq329yfxG+c1hv8w==
+expo-linking@~57.0.14:
+  version "57.0.14"
+  resolved "https://registry.yarnpkg.com/expo-linking/-/expo-linking-57.0.14.tgz#37d63aa3d1b5a74b57979ade1d6d12d78108af30"
+  integrity sha512-LnCwsjVMZAHTUUVgKigAML0MbKl/IQf+W3WAVeFc+K/vXYktEj6CgK1aDry9fqXOj8X/4jtR+0HaPMTp6vpHpA==
   dependencies:
-    expo-constants "~57.0.18"
+    expo-constants "~57.0.24"
     invariant "^2.2.4"
 
 expo-local-authentication@~57.0.3:
