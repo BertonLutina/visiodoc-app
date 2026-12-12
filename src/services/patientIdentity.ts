@@ -1,7 +1,8 @@
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { translate } from '@/i18n/core';
 import { isGender, mapCountryNotOpenError, type Gender } from '@/services/registration';
-import { countryUsesPostnom } from '@/config/countries';
+import { COUNTRIES, countryUsesPostnom } from '@/config/countries';
+import { generatePatientPublicId } from '@/utils/publicId';
 import { identityNamesIssue } from '@/utils/identityNames';
 import { birthDateIssue, birthDateMessage, normalizePlace } from '@/utils/birthDate';
 import { healthConsentIssue, recordPhoneSignupAcceptances } from '@/services/legal';
@@ -68,21 +69,29 @@ export async function completePhoneIdentity(userId: string, input: PhoneIdentity
   if (issue) throw new Error(issue);
   if (!supabaseConfigured || !supabase) return;
 
-  const { data: updatedUsers, error: userError } = await supabase
-    .from('users')
-    .update({
-      first_name: input.firstName.trim(),
-      last_name: input.lastName.trim(),
-      post_nom: input.postNom?.trim() || null,
-      gender: input.gender,
-      identity_completed_at: new Date().toISOString(),
-    })
-    .eq('id', userId)
-    .select('id');
+  const profilePatch = {
+    first_name: input.firstName.trim(),
+    last_name: input.lastName.trim(),
+    post_nom: input.postNom?.trim() || null,
+    gender: input.gender,
+    identity_completed_at: new Date().toISOString(),
+  };
+  const updateProfile = () => supabase!.from('users').update(profilePatch).eq('id', userId).select('id');
+  const failed = () => new Error(translate("Ton profil n'a pas pu être enregistré. Réessaie dans un instant."));
+
+  const { data: updatedUsers, error: userError } = await updateProfile();
   if (userError) throw mapCountryNotOpenError(userError);
   // Un update qui ne touche aucune ligne ne renvoie pas d'erreur : ne jamais conclure à un succès silencieux.
   if (!updatedUsers || updatedUsers.length === 0) {
-    throw new Error(translate("Ton profil n'a pas pu être enregistré. Réessaie dans un instant."));
+    // Ligne `users` absente (compte auth créé par téléphone sans ligne publique) : on la crée, rôle patient uniquement.
+    const insertError = await insertPatientUserRow(userId, profilePatch);
+    if (insertError) {
+      if (insertError.code !== '23505') throw failed();
+      // Ligne créée entre-temps : une seule nouvelle mise à jour, sans boucle.
+      const retry = await updateProfile();
+      if (retry.error) throw mapCountryNotOpenError(retry.error);
+      if (!retry.data || retry.data.length === 0) throw failed();
+    }
   }
 
   const { error: patientError } = await supabase
@@ -100,6 +109,30 @@ export async function completePhoneIdentity(userId: string, input: PhoneIdentity
   await recordPhoneSignupAcceptances();
 
   await recordPlacesBestEffort(input);
+}
+
+/** Insère la ligne `users` d'un patient téléphone ; renvoie l'erreur éventuelle (jamais un autre rôle). */
+async function insertPatientUserRow(
+  userId: string,
+  profile: Record<string, unknown>,
+): Promise<{ code?: string; message?: string } | null> {
+  if (!supabase) return { message: 'no client' };
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  const rawPhone = authData?.user?.phone;
+  const digits = (rawPhone ?? '').replace(/\D/g, '');
+  if (authError || !digits) return { message: 'no phone' };
+  const { error } = await supabase.from('users').insert({
+    id: userId,
+    email: `${digits}@phone.visiodoc.local`,
+    ...profile,
+    role: 'patient',
+    phone: `+${digits}`,
+    is_active: true,
+    public_id: generatePatientPublicId(),
+    country_id: COUNTRIES[PHONE_IDENTITY_COUNTRY_CODE]?.id,
+    preferred_currency: 'CDF',
+  });
+  return error ?? null;
 }
 
 /** Villes et communes inconnues : enregistrées par RPC, sans jamais bloquer l'inscription. */

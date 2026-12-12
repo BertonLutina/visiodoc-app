@@ -709,6 +709,33 @@ describe('setLoginCredentials', () => {
     expect(Object.keys(body)).not.toContain('password');
   });
 
+  it('F: role provider is sent in the body when given', async () => {
+    await setLoginCredentials(GUIDE_EMAIL, GUIDE_PASSWORD, GUIDE_PASSWORD, 'provider');
+    expect(mockInvoke.mock.calls[0][1].body).toEqual({
+      email: GUIDE_EMAIL,
+      newPassword: GUIDE_PASSWORD,
+      confirmPassword: GUIDE_PASSWORD,
+      role: 'provider',
+    });
+  });
+
+  it('G: no role leaves the body unchanged', async () => {
+    await setLoginCredentials(GUIDE_EMAIL, GUIDE_PASSWORD, GUIDE_PASSWORD);
+    expect(Object.keys(mockInvoke.mock.calls[0][1].body).sort()).toEqual(['confirmPassword', 'email', 'newPassword']);
+  });
+
+  it('H: 409 PHONE_ALREADY_USED is mapped to a clear French message', async () => {
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: httpError(409, { success: false, code: 'PHONE_ALREADY_USED', error: 'x' }),
+    });
+    const err = await run();
+    expect(err.kind).toBe('phone_already_used');
+    expect(loginCredentialsErrorMessage(err)).toBe(
+      'Ce numéro est déjà utilisé par un autre compte. Connecte-toi avec ce numéro ou contacte le support.',
+    );
+  });
+
   it('trims and lowercases the e-mail but never touches the password', async () => {
     await setLoginCredentials('  Patient.Recup@Exemple.com ', 'Abcdefghij12', 'Abcdefghij12');
     expect(mockInvoke.mock.calls[0][1].body).toEqual({

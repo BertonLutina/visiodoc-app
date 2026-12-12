@@ -13,11 +13,14 @@ const mockSelect = jest.fn();
 const mockUpsert = jest.fn();
 const mockRpc = jest.fn();
 const mockFrom = jest.fn();
+const mockInsert = jest.fn();
+const mockGetUser = jest.fn();
 jest.mock('@/lib/supabase', () => ({
   supabaseConfigured: true,
   supabase: {
     from: (...a: unknown[]) => mockFrom(...a),
     rpc: (...a: unknown[]) => mockRpc(...a),
+    auth: { getUser: (...a: unknown[]) => mockGetUser(...a) },
   },
 }));
 
@@ -33,14 +36,16 @@ const input: PhoneIdentityInput = {
 
 beforeEach(() => {
   setCurrentLangCode('fr');
-  [mockUpdate, mockEq, mockSelect, mockUpsert, mockRpc, mockFrom].forEach((m) => m.mockReset());
+  [mockUpdate, mockEq, mockSelect, mockUpsert, mockRpc, mockFrom, mockInsert, mockGetUser].forEach((m) => m.mockReset());
   mockSelect.mockResolvedValue({ data: [{ id: 'u1' }], error: null });
   mockEq.mockReturnValue({ select: mockSelect });
   mockUpdate.mockReturnValue({ eq: mockEq });
   mockUpsert.mockResolvedValue({ error: null });
   mockRpc.mockResolvedValue({ data: null, error: null });
+  mockInsert.mockResolvedValue({ error: null });
+  mockGetUser.mockResolvedValue({ data: { user: { phone: '243812345678' } }, error: null });
   mockFrom.mockImplementation((table: string) =>
-    table === 'users' ? { update: mockUpdate } : { upsert: mockUpsert },
+    table === 'users' ? { update: mockUpdate, insert: mockInsert } : { upsert: mockUpsert },
   );
 });
 
@@ -166,6 +171,7 @@ describe('buildPatientsRow', () => {
 describe('completePhoneIdentity : aucune ligne users mise à jour', () => {
   it('refuse un succès silencieux quand la mise à jour ne touche aucune ligne', async () => {
     mockSelect.mockResolvedValue({ data: [], error: null });
+    mockInsert.mockResolvedValue({ error: { code: '42501', message: 'rls' } });
     await expect(completePhoneIdentity('user-1', input)).rejects.toThrow(
       "Ton profil n'a pas pu être enregistré. Réessaie dans un instant.",
     );
@@ -196,5 +202,78 @@ describe('completePhoneIdentity : pays non ouvert (COUNTRY_NOT_OPEN, 23514)', ()
   it('traduit COUNTRY_NOT_OPEN renvoyé par la ligne patients', async () => {
     mockUpsert.mockResolvedValue({ error: { code: '23514', message: 'COUNTRY_NOT_OPEN', details: null } });
     await expect(completePhoneIdentity('user-1', input)).rejects.toThrow(message);
+  });
+});
+
+describe('completePhoneIdentity : repli par insert si la ligne users manque', () => {
+  const minor = () => `${new Date().getFullYear() - 5}-01-01`;
+  const none = { data: [], error: null };
+
+  it('A: ligne absente, insert avec les champs exacts, succes', async () => {
+    mockSelect.mockResolvedValueOnce(none);
+    await completePhoneIdentity('user-1', { ...input, postNom: ' Mbala ' });
+    expect(mockInsert).toHaveBeenCalledTimes(1);
+    const row = mockInsert.mock.calls[0][0];
+    expect(row).toMatchObject({
+      id: 'user-1',
+      email: '243812345678@phone.visiodoc.local',
+      first_name: 'Fatou',
+      last_name: 'Kalala',
+      post_nom: 'Mbala',
+      gender: 'female',
+      role: 'patient',
+      phone: '+243812345678',
+      is_active: true,
+      country_id: '5845fc2a-0579-4604-a4cd-adcc1dabab6c',
+      preferred_currency: 'CDF',
+    });
+    expect(row.public_id).toMatch(/^pat_[a-z0-9]{10}$/);
+    expect(typeof row.identity_completed_at).toBe('string');
+    expect(Object.keys(row)).not.toContain('doctor_status');
+    expect(mockUpsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('B: ligne presente, update seul, aucun insert', async () => {
+    await completePhoneIdentity('user-1', input);
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockGetUser).not.toHaveBeenCalled();
+  });
+
+  it('C: insert 23505, update rejoue une fois puis succes ; deuxieme echec = erreur', async () => {
+    mockSelect.mockResolvedValueOnce(none).mockResolvedValueOnce({ data: [{ id: 'user-1' }], error: null });
+    mockInsert.mockResolvedValueOnce({ error: { code: '23505', message: 'dup' } });
+    await expect(completePhoneIdentity('user-1', input)).resolves.toBeUndefined();
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+    expect(mockUpsert).toHaveBeenCalledTimes(1);
+
+    mockUpdate.mockClear();
+    mockUpsert.mockClear();
+    mockSelect.mockResolvedValueOnce(none).mockResolvedValueOnce(none);
+    mockInsert.mockResolvedValueOnce({ error: { code: '23505', message: 'dup' } });
+    await expect(completePhoneIdentity('user-1', input)).rejects.toThrow(
+      "Ton profil n'a pas pu être enregistré. Réessaie dans un instant.",
+    );
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it('D: mineur bloque avant toute ecriture (update et insert)', async () => {
+    mockSelect.mockResolvedValue(none);
+    await expect(completePhoneIdentity('user-1', { ...input, dateOfBirth: minor() })).rejects.toThrow(
+      'Vous devez avoir au moins 18 ans révolus pour vous inscrire.',
+    );
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it('E: autre erreur d insert = erreur existante, pas de upsert patients', async () => {
+    mockSelect.mockResolvedValueOnce(none);
+    mockInsert.mockResolvedValueOnce({ error: { code: '42501', message: 'rls' } });
+    await expect(completePhoneIdentity('user-1', input)).rejects.toThrow(
+      "Ton profil n'a pas pu être enregistré. Réessaie dans un instant.",
+    );
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockUpsert).not.toHaveBeenCalled();
   });
 });
