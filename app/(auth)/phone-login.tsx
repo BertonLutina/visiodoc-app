@@ -27,7 +27,8 @@ import {
   loginCredentialsErrorMessage,
   markCodeSent,
 } from '@/services/registration';
-import { fetchOtpDeliveryInfo, otpIntroText, otpSentText, sendCodeLabel, type OtpDeliveryInfo } from '@/services/otpDelivery';
+import { useOtpDeliveryInfo } from '@/hooks/useOtpDeliveryInfo';
+import { otpIntroText, otpSentText, sendCodeLabel, type OtpDeliveryInfo } from '@/services/otpDelivery';
 import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { LegalNotice, HealthConsentCheckbox } from '@/components/LegalConsent';
 import { healthConsentIssue } from '@/services/legal';
@@ -39,8 +40,8 @@ export default function PhoneLogin() {
   const t = useT();
   const { sendPhoneOtp, verifyPhoneOtp, saveLoginCredentials, cancelLoginCredentials, completePatientIdentity, loading } =
     useAuth();
-  const { role, channel: channelParam } = useLocalSearchParams<{ role?: string; channel?: string }>();
-  const wantsWhatsapp = channelParam === 'whatsapp';
+  // Un ancien lien profond peut encore passer `?channel=whatsapp` : ignoré, le canal vient du serveur.
+  const { role } = useLocalSearchParams<{ role?: string }>();
   const isProvider = role === 'provider';
   const tint = isProvider ? colors.accent : colors.primary;
   const tileBg = isProvider ? 'bg-accent-50' : 'bg-primary-50';
@@ -79,20 +80,7 @@ export default function PhoneLogin() {
   // hors de l'écran (module) : revenir en arrière puis rouvrir l'écran ne la contourne pas.
   const [now, setNow] = useState(() => Date.now());
   // Canal et durée du code (RPC publique) ; `null` tant que la lecture n'a pas abouti : libellé neutre.
-  const [serverOtpInfo, setOtpInfo] = useState<OtpDeliveryInfo | null>(null);
-  // Connexion « WhatsApp » choisie par la personne : le texte annonce WhatsApp (durée du serveur, 5 min par défaut).
-  const otpInfo: OtpDeliveryInfo | null = wantsWhatsapp
-    ? { channel: 'whatsapp', validityMinutes: serverOtpInfo?.validityMinutes ?? 5 }
-    : serverOtpInfo;
-  useEffect(() => {
-    let cancelled = false;
-    void fetchOtpDeliveryInfo().then((info) => {
-      if (!cancelled) setOtpInfo(info);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const otpInfo: OtpDeliveryInfo | null = useOtpDeliveryInfo();
 
   const remaining = codeCooldownRemaining(fullPhone, now);
 
@@ -254,7 +242,7 @@ export default function PhoneLogin() {
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 24 }} keyboardShouldPersistTaps="handled">
         <View className="items-center mb-8">
           <View className={`w-14 h-14 rounded-3xl items-center justify-center mb-4 ${tileBg}`}>
-            {wantsWhatsapp ? <WhatsAppIcon size={34} /> : <Smartphone color={tint} size={28} />}
+            {otpInfo?.channel === 'whatsapp' ? <WhatsAppIcon size={34} /> : <Smartphone color={tint} size={28} />}
           </View>
           <ScreenTitle center>
             {step === 'phone'

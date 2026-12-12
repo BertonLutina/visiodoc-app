@@ -546,8 +546,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await new Promise((r) => setTimeout(r, 400));
       return;
     }
-    // Aucun canal côté client : le webhook `auth-send-sms-hook` envoie le code par WhatsApp (Labelflow)
-    // pour les numéros RDC (+243), voir le Guide d'intégration mobile, étape 8.
+    // Aucun canal côté client : il est configurable côté serveur (`app_config.otp_delivery_channel` :
+    // 'labelflow_whatsapp' ou 'twilio_sms') et appliqué par le webhook `auth-send-sms-hook`.
+    // L'app l'affiche via la RPC publique `get_public_otp_delivery_info` (voir otpDelivery.ts).
     const { error } = await supabase.auth.signInWithOtp({ phone });
     if (error) throw error;
   };

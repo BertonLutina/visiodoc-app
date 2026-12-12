@@ -979,4 +979,5 @@ export const ln: Record<string, string> = {
   "Cette spécialité est déjà la vôtre.": "Spesialite oyo ezali ya yo déjà.",
   "Le nom de la spécialité est trop long.": "Nkombo ya spesialite ezali molai mingi.",
   "Choisissez une spécialité ou proposez-en une.": "Poná spesialite to yebisa moko.",
+  "Recevoir un code de vérification": "Zwa code ya bondimi",
 };

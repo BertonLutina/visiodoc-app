@@ -65,3 +65,14 @@ export function otpSentText(info: OtpDeliveryInfo | null): string {
   if (!info) return translate('Votre code de confirmation vous a été envoyé');
   return translate('Votre code de confirmation vous a été envoyé par {channel}', { channel: channelName(info.channel) });
 }
+
+/**
+ * Entrée « Numéro de téléphone » des écrans de connexion : sous-titre et logo viennent du canal
+ * réellement configuré côté serveur ; si la lecture a échoué (`null`), libellé neutre sans canal.
+ */
+export function phoneEntryDisplay(info: OtpDeliveryInfo | null): { sub: string; whatsapp: boolean } {
+  if (!info) return { sub: 'Recevoir un code de vérification', whatsapp: false };
+  return info.channel === 'whatsapp'
+    ? { sub: 'Code de vérification par WhatsApp', whatsapp: true }
+    : { sub: 'Code de vérification par SMS', whatsapp: false };
+}
