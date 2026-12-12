@@ -321,6 +321,8 @@ export const sw: Record<string, string> = {
   "Patient": "Mgonjwa",
   "Patients": "Wagonjwa",
   "Patients total": "Wagonjwa wote",
+  "République démocratique du Congo": "Jamhuri ya Kidemokrasia ya Kongo",
+  "République du Niger": "Jamhuri ya Niger",
   "Pays": "Nchi",
   "Pays : {name}. Appuyez pour changer.": "Nchi: {name}. Gusa kubadilisha.",
   "Photo": "Picha",

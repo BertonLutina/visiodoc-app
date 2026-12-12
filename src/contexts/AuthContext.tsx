@@ -36,7 +36,8 @@ import { isSessionExpiry, onSessionExpired, reportSessionExpiry, triggerSessionE
 import { sessionClock } from '@/services/sessionLimits';
 import { sendProviderDocsOnce } from '@/services/providerDocsWhatsapp';
 import { createSessionExpiryTracker } from '@/services/sessionExpiryTracker';
-import { COUNTRIES } from '@/config/countries';
+import { resolveCountryId } from '@/services/activeCountries';
+import { buildProfilePatch } from '@/services/profilePatch';
 import { currentPatient } from '@/data/mock';
 import { currentProvider } from '@/data/mockProvider';
 import * as biometrics from '@/services/biometrics';
@@ -50,11 +51,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 export type OAuthProvider = 'google' | 'azure';
 
-// La table Supabase `countries` ne contient pour l'instant que CD et NE.
-// On résout l'UUID country_id depuis la config ; repli sur la RDC (marché de lancement).
-const CD_COUNTRY_ID = COUNTRIES.CD.id;
-const countryIdForCode = (code?: string): string | undefined =>
-  (code && COUNTRIES[code]?.id) || CD_COUNTRY_ID;
+// L'UUID `country_id` est lu en base par code pays (`resolveCountryId`) : les UUID de la config étaient ceux de Pro.
 
 /**
  * Auth unifiée patient + médecin.
@@ -427,7 +424,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void sessionClock.start();
     setUser(profile);
     setJustSignedIn(true);
-    logAuthEvent('auth:login', { id: profile.id, role: profile.role, countryId: countryIdForCode(profile.countryCode) }, method);
+    logAuthEvent('auth:login', { id: profile.id, role: profile.role, countryCode: profile.countryCode }, method);
   };
 
   const signIn = async (email: string, password: string, mockUser: User): Promise<User> => {
@@ -750,7 +747,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           countryCode: input.countryCode,
           serviceTypeId,
           proposedSpecialtyLabel,
-          countryId: countryIdForCode(input.countryCode),
+          countryId: await resolveCountryId(input.countryCode),
           city: input.city,
           licenseNumber: input.licenseNumber,
         });
@@ -789,12 +786,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       if (supabaseConfigured && supabase && user) {
-        const patch: Record<string, unknown> = {};
-        if (partial.firstName !== undefined) patch.first_name = partial.firstName;
-        if (partial.lastName !== undefined) patch.last_name = partial.lastName;
-        if (partial.phone !== undefined) patch.phone = partial.phone || null;
-        if (partial.countryCode !== undefined) patch.country_id = countryIdForCode(partial.countryCode);
-        if (partial.preferredLanguage !== undefined) patch.preferred_language = partial.preferredLanguage || null;
+        const patch = await buildProfilePatch(partial);
         if (Object.keys(patch).length) {
           const { error } = await supabase.from('users').update(patch).eq('id', user.id);
           if (error) throw mapDuplicateContactError(mapCountryNotOpenError(error));
@@ -826,7 +818,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(profile);
     logAuthEvent(
       'auth:biometric_unlock',
-      { id: profile.id, role: profile.role, countryId: countryIdForCode(profile.countryCode) },
+      { id: profile.id, role: profile.role, countryCode: profile.countryCode },
       'biometric',
     );
     return true;
@@ -844,7 +836,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (enabled) {
       logAuthEvent(
         'auth:biometric_enroll',
-        { id: user.id, role: user.role, countryId: countryIdForCode(user.countryCode) },
+        { id: user.id, role: user.role, countryCode: user.countryCode },
         'biometric',
       );
     }
@@ -855,7 +847,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     if (user) {
-      logAuthEvent('auth:logout', { id: user.id, role: user.role, countryId: countryIdForCode(user.countryCode) });
+      logAuthEvent('auth:logout', { id: user.id, role: user.role, countryCode: user.countryCode });
     }
     // On vide l'état local D'ABORD → la déconnexion est instantanée et fiable,
     // même si l'appel réseau à Supabase échoue (session expirée, hors-ligne…).

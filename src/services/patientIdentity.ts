@@ -2,14 +2,25 @@ import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { translate } from '@/i18n/core';
 import { isGender, mapCountryNotOpenError, type Gender } from '@/services/registration';
 import { COUNTRIES, countryUsesPostnom } from '@/config/countries';
+import { FALLBACK_COUNTRY_CODE, resolveCountryId } from '@/services/activeCountries';
 import { generatePatientPublicId } from '@/utils/publicId';
 import { identityNamesIssue } from '@/utils/identityNames';
 import { birthDateIssue, birthDateMessage, normalizePlace } from '@/utils/birthDate';
 import { healthConsentIssue, recordPhoneSignupAcceptances } from '@/services/legal';
 import type { User } from '@/types';
 
-/** Pays du parcours téléphone (la ligne `patients` est écrite avec `RDC`). */
-export const PHONE_IDENTITY_COUNTRY_CODE = 'CD';
+/**
+ * Valeur de `patients.country` selon le pays du compte. La base attend `RDC` pour la RDC (format du web) ; table
+ * explicite, les autres pays retombent sur leur code ISO (aucun autre pays n'est encore ouvert aux inscriptions).
+ */
+const PATIENTS_COUNTRY_VALUE: Record<string, string> = { CD: 'RDC' };
+export function patientsCountryValue(code?: string): string {
+  const c = (code ?? '').trim().toUpperCase();
+  return PATIENTS_COUNTRY_VALUE[c] ?? c;
+}
+
+/** Pays du compte : celui choisi/affiché à l'inscription ; repli documenté sur le repli de `activeCountries` (RDC). */
+const identityCountryCode = (input: { countryCode?: string }): string => input.countryCode || FALLBACK_COUNTRY_CODE;
 
 /**
  * Complétion d'identité d'un patient inscrit par téléphone (MOB-1211-1, §2) : même règle que
@@ -28,6 +39,8 @@ export interface PhoneIdentityInput {
   commune?: string;
   /** Case « données de santé » cochée (MOB-1811-6), obligatoire. */
   healthConsent?: boolean;
+  /** Code ISO du pays du compte (choisi ou affiché grisé à l'inscription), ex: 'CD'. */
+  countryCode?: string;
 }
 
 /** Un patient connecté par code sans nom de famille n'a pas encore complété son identité. */
@@ -39,7 +52,7 @@ export function needsPhoneIdentity(user: Pick<User, 'role' | 'lastName'> | null 
 export function phoneIdentityIssue(input: PhoneIdentityInput, today?: Date): string | null {
   const consent = healthConsentIssue(input.healthConsent);
   if (consent) return consent;
-  const names = identityNamesIssue(input, countryUsesPostnom(PHONE_IDENTITY_COUNTRY_CODE));
+  const names = identityNamesIssue(input, countryUsesPostnom(identityCountryCode(input)));
   if (names) return names;
   if (!isGender(input.gender)) return translate('Choisis ton genre : Masculin ou Féminin.');
   const dob = birthDateIssue(input.dateOfBirth, today);
@@ -51,7 +64,7 @@ export function phoneIdentityIssue(input: PhoneIdentityInput, today?: Date): str
   return null;
 }
 
-/** Ligne `patients` (même forme que le web : upsert sur `user_id`, pays `RDC`). */
+/** Ligne `patients` (même forme que le web : upsert sur `user_id`, pays dérivé du pays du compte). */
 export function buildPatientsRow(userId: string, input: PhoneIdentityInput) {
   return {
     user_id: userId,
@@ -59,7 +72,7 @@ export function buildPatientsRow(userId: string, input: PhoneIdentityInput) {
     gender: input.gender,
     city: normalizePlace(input.city) ?? null,
     commune: normalizePlace(input.commune) ?? null,
-    country: 'RDC',
+    country: patientsCountryValue(identityCountryCode(input)),
   };
 }
 
@@ -69,7 +82,10 @@ export async function completePhoneIdentity(userId: string, input: PhoneIdentity
   if (issue) throw new Error(issue);
   if (!supabaseConfigured || !supabase) return;
 
+  // Pays du compte : UUID lu en base (omis si introuvable, la ligne `users` garde alors son pays).
+  const accountCountryId = await resolveCountryId(identityCountryCode(input));
   const profilePatch = {
+    ...(accountCountryId ? { country_id: accountCountryId } : {}),
     first_name: input.firstName.trim(),
     last_name: input.lastName.trim(),
     post_nom: input.postNom?.trim() || null,
@@ -84,7 +100,7 @@ export async function completePhoneIdentity(userId: string, input: PhoneIdentity
   // Un update qui ne touche aucune ligne ne renvoie pas d'erreur : ne jamais conclure à un succès silencieux.
   if (!updatedUsers || updatedUsers.length === 0) {
     // Ligne `users` absente (compte auth créé par téléphone sans ligne publique) : on la crée, rôle patient uniquement.
-    const insertError = await insertPatientUserRow(userId, profilePatch);
+    const insertError = await insertPatientUserRow(userId, profilePatch, identityCountryCode(input));
     if (insertError) {
       if (insertError.code !== '23505') throw failed();
       // Ligne créée entre-temps : une seule nouvelle mise à jour, sans boucle.
@@ -115,20 +131,16 @@ export async function completePhoneIdentity(userId: string, input: PhoneIdentity
 async function insertPatientUserRow(
   userId: string,
   profile: Record<string, unknown>,
+  countryCode: string,
 ): Promise<{ code?: string; message?: string } | null> {
   if (!supabase) return { message: 'no client' };
   const { data: authData, error: authError } = await supabase.auth.getUser();
   const rawPhone = authData?.user?.phone;
   const digits = (rawPhone ?? '').replace(/\D/g, '');
   if (authError || !digits) return { message: 'no phone' };
-  // L'UUID de `countries` diffère entre UAT et Pro : on le lit en base par son code (essai UAT du 12/12 :
-  // l'UUID de la config, celui de Pro, était refusé par le trigger COUNTRY_NOT_OPEN). Repli sur la config.
-  const { data: countryRow } = await supabase
-    .from('countries')
-    .select('id')
-    .eq('code', PHONE_IDENTITY_COUNTRY_CODE)
-    .maybeSingle();
-  const countryId = (countryRow as { id?: string } | null)?.id ?? COUNTRIES[PHONE_IDENTITY_COUNTRY_CODE]?.id;
+  // L'UUID de `countries` diffère entre UAT et Pro : on le lit en base par le code du pays du compte (essai UAT du
+  // 12/12 : l'UUID de la config, celui de Pro, était refusé par COUNTRY_NOT_OPEN). Aucun repli sur la config.
+  const countryId = await resolveCountryId(countryCode);
   const { error } = await supabase.from('users').insert({
     id: userId,
     email: `${digits}@phone.visiodoc.local`,
@@ -138,7 +150,7 @@ async function insertPatientUserRow(
     is_active: true,
     public_id: generatePatientPublicId(),
     country_id: countryId,
-    preferred_currency: 'CDF',
+    preferred_currency: COUNTRIES[countryCode]?.currency.code ?? 'CDF',
   });
   return error ?? null;
 }
@@ -148,7 +160,7 @@ async function recordPlacesBestEffort(input: PhoneIdentityInput): Promise<void> 
   const city = normalizePlace(input.city);
   if (!city || !supabase) return;
   try {
-    const { data: cityId } = await supabase.rpc('record_city_if_not_exists', { p_name: city, p_country_code: 'CD' });
+    const { data: cityId } = await supabase.rpc('record_city_if_not_exists', { p_name: city, p_country_code: identityCountryCode(input) });
     const commune = normalizePlace(input.commune);
     if (cityId && commune) {
       await supabase.rpc('record_commune_if_not_exists', { p_city_id: cityId, p_name: commune });
