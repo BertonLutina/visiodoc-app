@@ -979,4 +979,5 @@ export const sw: Record<string, string> = {
   "Cette spécialité est déjà la vôtre.": "Utaalamu huu tayari ni wako.",
   "Le nom de la spécialité est trop long.": "Jina la utaalamu ni refu sana.",
   "Choisissez une spécialité ou proposez-en une.": "Chagua utaalamu au pendekeza mmoja.",
+  "Recevoir un code de vérification": "Pokea msimbo wa uthibitisho",
 };

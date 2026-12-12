@@ -979,4 +979,5 @@ export const en: Record<string, string> = {
   "Cette spécialité est déjà la vôtre.": "This specialty is already yours.",
   "Le nom de la spécialité est trop long.": "The specialty name is too long.",
   "Choisissez une spécialité ou proposez-en une.": "Choose a specialty or suggest one.",
+  "Recevoir un code de vérification": "Receive a verification code",
 };

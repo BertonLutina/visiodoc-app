@@ -8,13 +8,11 @@ import { colors } from '@/theme/colors';
 import { BrandLogo } from '@/components/BrandLogo';
 import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { useT } from '@/i18n';
+import { useOtpDeliveryInfo } from '@/hooks/useOtpDeliveryInfo';
+import { phoneEntryDisplay } from '@/services/otpDelivery';
 
 type Method = {
   icon: typeof Mail;
-  /** Remplace l'icône par le logo WhatsApp. */
-  whatsapp?: boolean;
-  /** Paramètres de la route (ex. canal du code). */
-  params?: Record<string, string>;
   label: string;
   sub: string;
   href: '/(auth)/password-login' | '/(auth)/magic-link' | '/(auth)/phone-login';
@@ -25,17 +23,9 @@ const methods: Method[] = [
   {
     icon: Smartphone,
     label: 'Numéro de téléphone',
-    sub: 'Code de vérification par SMS',
+    // Sous-titre et logo : canal du code donné par le serveur (voir phoneEntryDisplay).
+    sub: '',
     href: '/(auth)/phone-login',
-    tint: 'bg-sand',
-  },
-  {
-    icon: Smartphone,
-    whatsapp: true,
-    label: 'WhatsApp',
-    sub: 'Code de vérification par WhatsApp',
-    href: '/(auth)/phone-login',
-    params: { channel: 'whatsapp' },
     tint: 'bg-sand',
   },
   {
@@ -56,6 +46,7 @@ const methods: Method[] = [
 
 export default function LoginPatient() {
   const t = useT();
+  const phoneDisplay = phoneEntryDisplay(useOtpDeliveryInfo());
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 56 }}>
@@ -69,22 +60,27 @@ export default function LoginPatient() {
           </Text>
         </View>
 
-        {methods.map((m) => (
+        {methods.map((m) => {
+          const isPhone = m.href === '/(auth)/phone-login';
+          const sub = isPhone ? phoneDisplay.sub : m.sub;
+          const whatsapp = isPhone && phoneDisplay.whatsapp;
+          return (
           <Pressable
             key={`${m.href}-${m.label}`}
-            onPress={() => router.push(m.params ? { pathname: m.href, params: m.params } : m.href)}
+            onPress={() => router.push(m.href)}
             className="flex-row items-center bg-surface border border-line rounded-3xl p-4 mb-3"
           >
             <View className={`w-12 h-12 rounded-2xl items-center justify-center mr-3.5 ${m.tint}`}>
-              {m.whatsapp ? <WhatsAppIcon size={30} /> : <m.icon color={colors.ink} size={22} />}
+              {whatsapp ? <WhatsAppIcon size={30} /> : <m.icon color={colors.ink} size={22} />}
             </View>
             <View className="flex-1">
               <Text className="font-sans-bold text-ink text-base">{t(m.label)}</Text>
-              <Text className="font-sans text-sm text-muted mt-0.5">{t(m.sub)}</Text>
+              <Text className="font-sans text-sm text-muted mt-0.5">{t(sub)}</Text>
             </View>
             <ChevronRight color={colors.muted} size={20} />
           </Pressable>
-        ))}
+          );
+        })}
 
         <View className="flex-row justify-center mt-6">
           <Text className="font-sans text-muted">{t('Pas encore de compte ?')} </Text>
