@@ -121,6 +121,14 @@ async function insertPatientUserRow(
   const rawPhone = authData?.user?.phone;
   const digits = (rawPhone ?? '').replace(/\D/g, '');
   if (authError || !digits) return { message: 'no phone' };
+  // L'UUID de `countries` diffère entre UAT et Pro : on le lit en base par son code (essai UAT du 12/12 :
+  // l'UUID de la config, celui de Pro, était refusé par le trigger COUNTRY_NOT_OPEN). Repli sur la config.
+  const { data: countryRow } = await supabase
+    .from('countries')
+    .select('id')
+    .eq('code', PHONE_IDENTITY_COUNTRY_CODE)
+    .maybeSingle();
+  const countryId = (countryRow as { id?: string } | null)?.id ?? COUNTRIES[PHONE_IDENTITY_COUNTRY_CODE]?.id;
   const { error } = await supabase.from('users').insert({
     id: userId,
     email: `${digits}@phone.visiodoc.local`,
@@ -129,7 +137,7 @@ async function insertPatientUserRow(
     phone: `+${digits}`,
     is_active: true,
     public_id: generatePatientPublicId(),
-    country_id: COUNTRIES[PHONE_IDENTITY_COUNTRY_CODE]?.id,
+    country_id: countryId,
     preferred_currency: 'CDF',
   });
   return error ?? null;

@@ -15,6 +15,7 @@ const mockRpc = jest.fn();
 const mockFrom = jest.fn();
 const mockInsert = jest.fn();
 const mockGetUser = jest.fn();
+const mockCountryMaybeSingle = jest.fn();
 jest.mock('@/lib/supabase', () => ({
   supabaseConfigured: true,
   supabase: {
@@ -36,7 +37,10 @@ const input: PhoneIdentityInput = {
 
 beforeEach(() => {
   setCurrentLangCode('fr');
-  [mockUpdate, mockEq, mockSelect, mockUpsert, mockRpc, mockFrom, mockInsert, mockGetUser].forEach((m) => m.mockReset());
+  [mockUpdate, mockEq, mockSelect, mockUpsert, mockRpc, mockFrom, mockInsert, mockGetUser, mockCountryMaybeSingle].forEach((m) =>
+    m.mockReset(),
+  );
+  mockCountryMaybeSingle.mockResolvedValue({ data: { id: 'uat-country-cd' }, error: null });
   mockSelect.mockResolvedValue({ data: [{ id: 'u1' }], error: null });
   mockEq.mockReturnValue({ select: mockSelect });
   mockUpdate.mockReturnValue({ eq: mockEq });
@@ -45,7 +49,11 @@ beforeEach(() => {
   mockInsert.mockResolvedValue({ error: null });
   mockGetUser.mockResolvedValue({ data: { user: { phone: '243812345678' } }, error: null });
   mockFrom.mockImplementation((table: string) =>
-    table === 'users' ? { update: mockUpdate, insert: mockInsert } : { upsert: mockUpsert },
+    table === 'users'
+      ? { update: mockUpdate, insert: mockInsert }
+      : table === 'countries'
+        ? { select: () => ({ eq: () => ({ maybeSingle: mockCountryMaybeSingle }) }) }
+        : { upsert: mockUpsert },
   );
 });
 
@@ -224,13 +232,20 @@ describe('completePhoneIdentity : repli par insert si la ligne users manque', ()
       role: 'patient',
       phone: '+243812345678',
       is_active: true,
-      country_id: '5845fc2a-0579-4604-a4cd-adcc1dabab6c',
+      country_id: 'uat-country-cd',
       preferred_currency: 'CDF',
     });
     expect(row.public_id).toMatch(/^pat_[a-z0-9]{10}$/);
     expect(typeof row.identity_completed_at).toBe('string');
     expect(Object.keys(row)).not.toContain('doctor_status');
     expect(mockUpsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("A2: country_id lu en base par son code (UUID different entre UAT et Pro), repli sur la config", async () => {
+    mockSelect.mockResolvedValueOnce(none);
+    mockCountryMaybeSingle.mockResolvedValueOnce({ data: null, error: { message: 'down' } });
+    await completePhoneIdentity('user-1', input);
+    expect(mockInsert.mock.calls[0][0].country_id).toBe('5845fc2a-0579-4604-a4cd-adcc1dabab6c');
   });
 
   it('B: ligne presente, update seul, aucun insert', async () => {
