@@ -413,6 +413,7 @@ export type LoginCredentialsErrorKind =
   | 'password_mismatch'
   | 'validation'
   | 'conflict'
+  | 'phone_already_used'
   | 'already_has_login_email'
   | 'rate_limited'
   | 'email_failed'
@@ -447,7 +448,10 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Statut HTTP + `code` du backend → type d'erreur. */
 const credentialsKind = (status: number | undefined, code: string | undefined): LoginCredentialsErrorKind => {
   if (status === 401) return 'session_expired';
-  if (status === 409) return code === 'ALREADY_HAS_LOGIN_EMAIL' ? 'already_has_login_email' : 'conflict';
+  if (status === 409) {
+    if (code === 'PHONE_ALREADY_USED') return 'phone_already_used';
+    return code === 'ALREADY_HAS_LOGIN_EMAIL' ? 'already_has_login_email' : 'conflict';
+  }
   if (status === 429) return 'rate_limited';
   if (status === 502) return 'email_failed';
   if (status === 400) {
@@ -467,6 +471,8 @@ export function loginCredentialsErrorMessage(error: any): string {
       return translate('Ta session a expiré, reconnecte-toi.');
     case 'conflict':
       return translate('Un compte existe déjà avec cet email.');
+    case 'phone_already_used':
+      return translate('Ce numéro est déjà utilisé par un autre compte. Connecte-toi avec ce numéro ou contacte le support.');
     case 'already_has_login_email':
       return translate('Un e-mail de connexion est déjà associé à ce compte.');
     case 'rate_limited':
@@ -506,6 +512,7 @@ export async function setLoginCredentials(
   email: string,
   newPassword: string,
   confirmPassword: string,
+  role?: 'patient' | 'provider',
 ): Promise<{ success: true; pending: boolean; email: string }> {
   const cleanEmail = email.trim().toLowerCase();
   if (!EMAIL_FORMAT.test(cleanEmail)) {
@@ -521,7 +528,7 @@ export async function setLoginCredentials(
   if (!supabase) throw new Error(translate('Backend non configuré.'));
 
   const { data, error } = await supabase.functions.invoke('set-login-credentials', {
-    body: { email: cleanEmail, newPassword, confirmPassword },
+    body: { email: cleanEmail, newPassword, confirmPassword, ...(role ? { role } : {}) },
   });
   if (error) {
     const { status, body } = await readHttpError(error);
@@ -560,9 +567,10 @@ export async function submitLoginCredentials(
   email: string,
   newPassword: string,
   confirmPassword: string,
+  role?: 'patient' | 'provider',
 ): Promise<LoginCredentialsOutcome> {
   try {
-    const result = await setLoginCredentials(email, newPassword, confirmPassword);
+    const result = await setLoginCredentials(email, newPassword, confirmPassword, role);
     await markCredentialsSubmitted(userId);
     await clearCredentialsPending(userId);
     return { status: 'pending_confirmation', email: result.email };

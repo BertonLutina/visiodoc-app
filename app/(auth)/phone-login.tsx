@@ -204,7 +204,7 @@ export default function PhoneLogin() {
     setErrorMsg(null);
     setSaving(true);
     try {
-      const { user: u, outcome } = await saveLoginCredentials(email, password, confirmPassword);
+      const { user: u, outcome } = await saveLoginCredentials(email, password, confirmPassword, isProvider ? 'provider' : undefined);
       clearCredentials();
       // L'e-mail ne sert à se connecter qu'après le clic sur le lien de confirmation : on le dit avant d'entrer.
       Alert.alert(

@@ -128,6 +128,7 @@ interface AuthContextType {
     email: string,
     newPassword: string,
     confirmPassword: string,
+    role?: 'patient' | 'provider',
   ) => Promise<{ user: User; outcome: LoginCredentialsOutcome }>;
   /** Abandon de l'étape e-mail + mot de passe : la session créée par l'OTP est fermée. */
   cancelLoginCredentials: () => void;
@@ -595,6 +596,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     newPassword: string,
     confirmPassword: string,
+    role?: 'patient' | 'provider',
   ): Promise<{ user: User; outcome: LoginCredentialsOutcome }> => {
     const userId = awaitingCredentialsRef.current;
     if (!supabaseConfigured || !supabase || !userId) {
@@ -605,7 +607,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let outcome: LoginCredentialsOutcome;
       try {
         // Pose aussi le drapeau `credentialsSubmitted:<userId>` (succès, ou e-mail de connexion déjà présent).
-        outcome = await submitLoginCredentials(userId, email, newPassword, confirmPassword);
+        outcome = await submitLoginCredentials(userId, email, newPassword, confirmPassword, role);
       } catch (e) {
         if (e instanceof LoginCredentialsError && e.kind === 'session_expired') {
           // Session de l'OTP expirée : voie Task 6 (purge + message unique), l'étape est abandonnée.
