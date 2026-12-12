@@ -7,6 +7,7 @@ import { useActiveCountries } from '@/hooks/useActiveCountries';
 import { colors } from '@/theme/colors';
 import { useT } from '@/i18n';
 import { filterByPrefix } from '@/services/geo';
+import { countryFullName } from '@/utils/countryName';
 
 type Props = {
   label?: string;
@@ -20,7 +21,7 @@ export function CountryPicker({ label, value, onSelect }: Props) {
   const [query, setQuery] = useState('');
   const t = useT();
   const countries = useActiveCountries();
-  const selected = countries.find((c) => c.code === value) ?? countries[0];
+  const selected: AfricanCountry | undefined = countries.find((c) => c.code === value) ?? countries[0];
 
   const list = useMemo(() => filterByPrefix(countries, query, countries.length), [query, countries]);
   // Un seul pays actif : une recherche n'aurait aucun intérêt.
@@ -32,17 +33,27 @@ export function CountryPicker({ label, value, onSelect }: Props) {
     setQuery('');
   };
 
-  // Un seul Visiodoc ouvert : pas de sélecteur inutile, simple affichage en lecture seule.
+  // Aucun pays ouvert ou lecture impossible : rien à afficher, ni erreur ni pays inventé.
+  if (!selected) return null;
+  const selectedName = countryFullName(selected.code, selected.name, t);
+
+  // Un seul Visiodoc ouvert : pas de sélecteur inutile, simple affichage grisé en lecture seule,
+  // avec le nom complet du pays (traduit), jamais un code ni le nom court.
   if (countries.length <= 1) {
     return (
       <View className="mb-4" testID="country-readonly">
         {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
         <View
           className="flex-row items-center rounded-2xl px-4 py-3.5 bg-surface"
-          style={{ borderWidth: 1, borderColor: colors.line }}
+          style={{ borderWidth: 1, borderColor: colors.line, opacity: 0.6 }}
+          accessible
+          accessibilityState={{ disabled: true }}
+          accessibilityLabel={`${label ? `${label} : ` : ''}${selectedName}`}
         >
           <Text className="text-xl mr-3">{selected.flag}</Text>
-          <Text className="flex-1 text-base text-ink font-sans-medium">{selected.name}</Text>
+          <Text className="flex-1 text-base text-muted font-sans-medium" testID="country-readonly-name">
+            {selectedName}
+          </Text>
         </View>
       </View>
     );
@@ -54,12 +65,14 @@ export function CountryPicker({ label, value, onSelect }: Props) {
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={t('Pays : {name}. Appuyez pour changer.', { name: selected.name })}
+        accessibilityLabel={t('Pays : {name}. Appuyez pour changer.', { name: selectedName })}
         className="flex-row items-center rounded-2xl px-4 py-3.5 bg-surface"
         style={{ borderWidth: 1, borderColor: colors.line }}
       >
         <Text className="text-xl mr-3">{selected.flag}</Text>
-        <Text className="flex-1 text-base text-ink font-sans-medium">{selected.name}</Text>
+        <Text className="flex-1 text-base text-ink font-sans-medium" testID="country-selector-name">
+          {selectedName}
+        </Text>
         <ChevronDown color={colors.muted} size={20} />
       </Pressable>
 

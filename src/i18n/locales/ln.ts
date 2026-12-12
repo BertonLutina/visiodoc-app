@@ -321,6 +321,8 @@ export const ln: Record<string, string> = {
   "Patient": "Mobeli",
   "Patients": "Babeli",
   "Patients total": "Babeli nyonso",
+  "République démocratique du Congo": "Republíki ya Kongó Demokratíki",
+  "République du Niger": "Republíki ya Niger",
   "Pays": "Mboka",
   "Pays : {name}. Appuyez pour changer.": "Mboka: {name}. Fina mpo na kobongola.",
   "Photo": "Foto",

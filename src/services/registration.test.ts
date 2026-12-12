@@ -238,8 +238,13 @@ describe('edgeFunctionError with a non-string error', () => {
 const GUIDE_WEAK_PASSWORD = 'Le mot de passe doit comporter au moins 10 caractères et inclure au moins une lettre et un chiffre.';
 const GUIDE_CONFLICT = 'Cette adresse e-mail ou ce numéro de téléphone est déjà associé à un compte.';
 const GUIDE_EMAIL_FAILED = "Impossible d'envoyer l'e-mail de confirmation. Veuillez réessayer dans quelques instants.";
-const CD_UUID = '5845fc2a-0579-4604-a4cd-adcc1dabab6c';
-const NE_UUID = '602311ca-5958-4877-af57-65c44d7a3031';
+// UUID tels qu'en base UAT (différents de ceux de la config, qui sont ceux de Pro) : lus via resolveCountryId.
+const CD_UUID = 'uat-cd-0000-4000-8000-000000000001';
+const NE_UUID = 'uat-ne-0000-4000-8000-000000000002';
+const mockResolveCountryId = jest.fn(async (code?: string) => ({ CD: CD_UUID, NE: NE_UUID } as Record<string, string>)[code ?? '']);
+jest.mock('@/services/activeCountries', () => ({
+  resolveCountryId: (c?: string) => mockResolveCountryId(c),
+}));
 
 const patientInput = {
   email: '  Patient@Example.com ',
@@ -450,7 +455,7 @@ describe('registerPatientAccount', () => {
     expect(body.countryId).toBe(CD_UUID);
   });
 
-  it('omits countryId when the chosen code has no country UUID in the app config', async () => {
+  it('omits countryId when the chosen code has no country row in the database', async () => {
     await registerPatientAccount({ ...patientInput, countryCode: 'SN' });
     const body = mockInvoke.mock.calls[0][1].body;
     expect(Object.keys(body)).not.toContain('countryId');

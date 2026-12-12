@@ -13,7 +13,9 @@ import { GenderField } from '@/components/GenderField';
 import { DateField } from '@/components/DateField';
 import { colors } from '@/theme/colors';
 import { birthDateIssue, birthDateMessage } from '@/utils/birthDate';
-import { needsPhoneIdentity, PHONE_IDENTITY_COUNTRY_CODE } from '@/services/patientIdentity';
+import { needsPhoneIdentity } from '@/services/patientIdentity';
+import { CountryPicker } from '@/components/CountryPicker';
+import { useActiveCountries } from '@/hooks/useActiveCountries';
 import { countryUsesPostnom } from '@/config/countries';
 import { identityNamesComplete } from '@/utils/identityNames';
 import type { Gender } from '@/services/registration';
@@ -51,15 +53,19 @@ export default function PhoneLogin() {
   const [identityFirstName, setIdentityFirstName] = useState('');
   const [identityLastName, setIdentityLastName] = useState('');
   const [identityPostNom, setIdentityPostNom] = useState('');
-  const identityUsesPostnom = countryUsesPostnom(PHONE_IDENTITY_COUNTRY_CODE);
   // Le genre n'est demandé qu'ici : il est repris dans le profil, jamais redemandé.
   const [gender, setGender] = useState<Gender | null>(null);
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [city, setCity] = useState('');
   const [commune, setCommune] = useState('');
   const [healthConsent, setHealthConsent] = useState<boolean>(HEALTH_CONSENT_DEFAULT); // décision produit, voir legalVersions.ts
-  // Connexion : aucun choix de Visiodoc. Pays de l'étape d'identité d'une première inscription : RDC (inchangé).
-  const countryCode = PHONE_IDENTITY_COUNTRY_CODE;
+  // Connexion : aucun choix de Visiodoc. Pays de l'étape d'identité (création du compte) : le pays ouvert, ou celui
+  // choisi s'il y en a plusieurs ; absent (aucun pays lisible) : rien n'est affiché et rien n'est inventé.
+  const openCountries = useActiveCountries();
+  const [chosenCountryCode, setChosenCountryCode] = useState<string | null>(null);
+  const countryCode: string | undefined =
+    openCountries.find((c) => c.code === chosenCountryCode)?.code ?? openCountries[0]?.code;
+  const identityUsesPostnom = countryUsesPostnom(countryCode);
   const [fullPhone, setFullPhone] = useState('');
   const [code, setCode] = useState('');
   const [sending, setSending] = useState(false);
@@ -180,8 +186,9 @@ export default function PhoneLogin() {
         city,
         commune,
         healthConsent,
+        countryCode,
       });
-      void recordPlaceIfNew(city, commune, countryCode); // saisie libre inconnue, au mieux
+      if (countryCode) void recordPlaceIfNew(city, commune, countryCode); // saisie libre inconnue, au mieux
       if (afterIdentity === 'credentials') setStep('credentials');
       else router.replace('/(patient)');
     } catch (e: any) {
@@ -321,6 +328,7 @@ export default function PhoneLogin() {
           </>
         ) : step === 'identity' ? (
           <>
+            <CountryPicker label={t('Visiodoc du compte')} value={countryCode ?? ''} onSelect={(c) => setChosenCountryCode(c.code)} />
             <Field label={t('Prénom')} placeholder="Marie" value={identityFirstName} onChangeText={setIdentityFirstName} />
             <Field label={t('Nom')} placeholder="Konaté" value={identityLastName} onChangeText={setIdentityLastName} />
             {identityUsesPostnom ? (

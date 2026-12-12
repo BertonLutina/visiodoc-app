@@ -1,4 +1,4 @@
-import { supabasePublic } from '@/lib/supabase';
+import { supabase, supabasePublic } from '@/lib/supabase';
 import { AFRICAN_COUNTRIES, type AfricanCountry } from '@/config/africanCountries';
 
 /** Repli (lecture impossible, colonne absente, backend non configuré) : uniquement la RDC, jamais toute l'Afrique. */
@@ -62,4 +62,32 @@ export async function getActiveCountries(): Promise<AfricanCountry[]> {
 export function resetActiveCountriesCache(): void {
   cache = null;
   inflight = null;
+  idCache.clear();
+}
+
+const idCache = new Map<string, string>();
+
+/**
+ * UUID `countries.id` lu EN BASE pour un code pays ISO (jamais depuis la config : les UUID diffèrent entre
+ * UAT et Pro). `undefined` si le pays est inconnu ou la lecture impossible : l'appelant omet alors le champ,
+ * sans repli sur un autre pays. Seules les réussites sont mises en cache.
+ */
+export async function resolveCountryId(code?: string | null): Promise<string | undefined> {
+  const c = code?.trim().toUpperCase();
+  if (!c) return undefined;
+  const hit = idCache.get(c);
+  if (hit) return hit;
+  const client = supabasePublic ?? supabase;
+  if (!client) return undefined;
+  try {
+    const { data, error } = await client.from('countries').select('id').eq('code', c).maybeSingle();
+    const id = (data as { id?: string } | null)?.id;
+    if (!error && typeof id === 'string' && id) {
+      idCache.set(c, id);
+      return id;
+    }
+  } catch {
+    /* lecture impossible : pas d'identifiant */
+  }
+  return undefined;
 }

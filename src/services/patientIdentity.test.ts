@@ -6,6 +6,7 @@ import {
   type PhoneIdentityInput,
 } from './patientIdentity';
 import { setCurrentLangCode } from '@/i18n/core';
+import { resetActiveCountriesCache } from './activeCountries';
 
 const mockUpdate = jest.fn();
 const mockEq = jest.fn();
@@ -37,6 +38,7 @@ const input: PhoneIdentityInput = {
 
 beforeEach(() => {
   setCurrentLangCode('fr');
+  resetActiveCountriesCache();
   [mockUpdate, mockEq, mockSelect, mockUpsert, mockRpc, mockFrom, mockInsert, mockGetUser, mockCountryMaybeSingle].forEach((m) =>
     m.mockReset(),
   );
@@ -241,11 +243,12 @@ describe('completePhoneIdentity : repli par insert si la ligne users manque', ()
     expect(mockUpsert).toHaveBeenCalledTimes(1);
   });
 
-  it("A2: country_id lu en base par son code (UUID different entre UAT et Pro), repli sur la config", async () => {
+  it("A2: country_id lu en base par son code (UUID different entre UAT et Pro), jamais la config: omis si illisible", async () => {
     mockSelect.mockResolvedValueOnce(none);
-    mockCountryMaybeSingle.mockResolvedValueOnce({ data: null, error: { message: 'down' } });
+    mockCountryMaybeSingle.mockResolvedValue({ data: null, error: { message: 'down' } });
     await completePhoneIdentity('user-1', input);
-    expect(mockInsert.mock.calls[0][0].country_id).toBe('5845fc2a-0579-4604-a4cd-adcc1dabab6c');
+    expect(mockInsert.mock.calls[0][0].country_id).toBeUndefined();
+    expect(JSON.stringify(mockInsert.mock.calls[0][0])).not.toContain('5845fc2a');
   });
 
   it('B: ligne presente, update seul, aucun insert', async () => {

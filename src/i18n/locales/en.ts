@@ -321,6 +321,8 @@ export const en: Record<string, string> = {
   "Patient": "Patient",
   "Patients": "Patients",
   "Patients total": "Total patients",
+  "République démocratique du Congo": "Democratic Republic of the Congo",
+  "République du Niger": "Republic of Niger",
   "Pays": "Country",
   "Pays : {name}. Appuyez pour changer.": "Country: {name}. Tap to change.",
   "Photo": "Photo",

@@ -101,9 +101,10 @@ describe('dialCodes', () => {
 });
 
 describe('phone-login screen', () => {
-  it('offers no Visiodoc (country) picker at login, only the phone field', () => {
+  it('offers no Visiodoc (country) picker at login, only the phone field (the account country shows on the identity step only)', () => {
     const src = fs.readFileSync(path.join(process.cwd(), 'app', '(auth)', 'phone-login.tsx'), 'utf8');
-    expect(src).not.toContain('CountryPicker');
+    const identityAt = src.indexOf("step === 'identity'");
+    expect(src.slice(0, identityAt)).not.toContain('<CountryPicker');
     expect(src).toContain('PhoneField');
   });
 });

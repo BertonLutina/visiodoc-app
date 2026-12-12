@@ -1,5 +1,6 @@
 import { currentLangCode, translate } from '@/i18n/core';
-import { COUNTRIES, countryUsesPostnom } from '@/config/countries';
+import { countryUsesPostnom } from '@/config/countries';
+import { resolveCountryId } from '@/services/activeCountries';
 import { identityNamesIssue } from '@/utils/identityNames';
 import { getAfricanCountry } from '@/config/africanCountries';
 import { toE164 } from '@/utils/phone';
@@ -288,7 +289,7 @@ export interface RegisterPatientAccountInput {
  * - `city` obligatoire (refus avant l'appel si vide) ; `commune` facultative, omise si vide.
  * - noms : `identityNamesIssue` (post-nom pour CD) ; `firstName` peut être vide si `postNom` est rempli ; `postNom`
  *   est rogné et omis s'il est vide.
- * - `countryId` : UUID du pays choisi si l'app le connaît (`COUNTRIES[code].id`), sinon omis
+ * - `countryId` : UUID du pays choisi, lu en base par son code (`resolveCountryId`, jamais la config), sinon omis
  *   (le serveur choisit la RDC). Jamais de repli silencieux ni de premier pays d'une liste.
  */
 export async function registerPatientAccount(
@@ -312,7 +313,7 @@ export async function registerPatientAccount(
 
   const phone = toE164(input.phone, dialCodeFor(input.countryCode));
   // Téléphone facultatif : vide => clé omise du corps (jamais de chaîne vide).
-  const countryId = input.countryCode ? COUNTRIES[input.countryCode]?.id : undefined;
+  const countryId = await resolveCountryId(input.countryCode);
   const language = serverLanguage();
   const postNom = input.postNom?.trim();
   const body = {
