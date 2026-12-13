@@ -11,37 +11,8 @@ import { authErrorMessage, isEmailNotConfirmed, providerRefusal, providerRefusal
 import { providerHomeHref } from '@/services/accessPolicy';
 import { ResendConfirmation } from '@/components/ResendConfirmation';
 import { useAuth, type OAuthProvider } from '@/contexts/AuthContext';
+import { SocialButtons } from '@/components/SocialButtons';
 import { useT } from '@/i18n';
-
-function SocialButton({
-  label,
-  badge,
-  badgeBg,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  badge: string;
-  badgeBg: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      className={`flex-row items-center justify-center bg-surface border border-line rounded-2xl py-4 mb-3 ${disabled ? 'opacity-50' : ''}`}
-    >
-      <View
-        className="w-6 h-6 rounded-full items-center justify-center mr-3"
-        style={{ backgroundColor: badgeBg }}
-      >
-        <Text className="font-sans-bold text-white text-xs">{badge}</Text>
-      </View>
-      <Text className="font-sans-bold text-ink">{label}</Text>
-    </Pressable>
-  );
-}
 
 export default function PasswordLoginProvider() {
   const t = useT();
@@ -155,26 +126,7 @@ export default function PasswordLoginProvider() {
           onPress={() => router.push('/(auth)/register-provider')}
         />
 
-        <View className="flex-row items-center my-7">
-          <View className="h-px bg-line flex-1" />
-          <Text className="font-sans-medium text-xs text-muted mx-3">{t('ou continuer avec')}</Text>
-          <View className="h-px bg-line flex-1" />
-        </View>
-
-        <SocialButton
-          label={t('Continuer avec Google')}
-          badge="G"
-          badgeBg="#4285F4"
-          disabled={busy}
-          onPress={() => onSocial('google')}
-        />
-        <SocialButton
-          label={t('Continuer avec Outlook')}
-          badge="O"
-          badgeBg="#0F6CBD"
-          disabled={busy}
-          onPress={() => onSocial('azure')}
-        />
+        <SocialButtons disabled={busy} onPress={onSocial} />
 
         <View className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mt-4">
           <Text className="font-sans-medium text-amber-700 text-sm text-center">

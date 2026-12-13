@@ -22,6 +22,12 @@ import {
   uploadRecordAttachment,
   type PickedFile,
 } from '@/services/medicalRecordAttachments';
+import {
+  ATTACHMENT_MIME_TYPES,
+  attachmentIssue,
+  attachmentIssueMessage,
+  attachmentServerMessage,
+} from '@/services/attachmentRules';
 import { RECORD_KIND_META, RECORD_KINDS } from '@/services/medicalRecordTaxonomy';
 import { currentProvider } from '@/data/mockProvider';
 import type { MedicalRecordKind, MedicalRecordSeverity } from '@/types';
@@ -83,20 +89,30 @@ export default function RecordForm() {
     }
   }, [existing, hydrated]);
 
+  /** Refus AVANT l'envoi (format ou plus de 10 Mo). */
+  const acceptFile = (file: PickedFile, size: number | undefined) => {
+    const issue = attachmentIssue(file.mimeType, size);
+    setError(issue ? attachmentIssueMessage(issue) : null);
+    setPickedFile(issue ? null : file);
+  };
+
   const pickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
-    setPickedFile({ uri: asset.uri, name: asset.fileName ?? `photo-${Date.now()}.jpg`, mimeType: asset.mimeType ?? 'image/jpeg' });
+    acceptFile(
+      { uri: asset.uri, name: asset.fileName ?? `photo-${Date.now()}.jpg`, mimeType: asset.mimeType ?? 'image/jpeg' },
+      asset.fileSize,
+    );
   };
 
   const pickDocument = async () => {
-    const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf' });
+    const result = await DocumentPicker.getDocumentAsync({ type: [...ATTACHMENT_MIME_TYPES] });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
-    setPickedFile({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType ?? 'application/pdf' });
+    acceptFile({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType ?? 'application/pdf' }, asset.size);
   };
 
   const buildMetadata = (): Record<string, string> => {
@@ -167,7 +183,7 @@ export default function RecordForm() {
       }
       router.back();
     } catch (e: any) {
-      setError(e?.message ?? t("Impossible d'enregistrer cette entrée. Réessayez."));
+      setError(attachmentServerMessage(e) ?? e?.message ?? t("Impossible d'enregistrer cette entrée. Réessayez."));
     } finally {
       setSaving(false);
     }
@@ -280,7 +296,7 @@ export default function RecordForm() {
         <SectionTitle>{t('Pièce jointe')}</SectionTitle>
         <View className="flex-row mb-4">
           <Button label={t('Photo')} variant="outline" onPress={pickPhoto} className="flex-1 mr-2" />
-          <Button label={t('Fichier PDF')} variant="outline" onPress={pickDocument} className="flex-1 ml-2" />
+          <Button label={t('Choisir un fichier')} variant="outline" onPress={pickDocument} className="flex-1 ml-2" />
         </View>
         {pickedFile ? <Text className="font-sans text-sm text-muted mb-4">{t('Sélectionné :')} {pickedFile.name}</Text> : null}
         {(existing?.attachments ?? []).map((a) => (

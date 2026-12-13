@@ -18,7 +18,7 @@ export default function ProviderPatients() {
   const { user } = useAuth();
   const uid = user?.id ?? currentProvider.id;
   const [query, setQuery] = useState('');
-  const { data: patients, refreshing, refresh } = useAsync(() => getPatients(uid), [uid]);
+  const { data: patients, error: patientsError, refreshing, refresh } = useAsync(() => getPatients(uid), [uid]);
   const list = (patients ?? []).filter((p) =>
     `${p.firstName} ${p.lastName} ${p.parentName ?? ''} ${p.mainCondition}`.toLowerCase().includes(query.toLowerCase()),
   );
@@ -48,6 +48,16 @@ export default function ProviderPatients() {
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />
         }
       >
+        {patientsError ? (
+          <Card className="mb-3 items-center">
+            <Text className="font-sans-semibold text-ink text-center">{t('Erreur de chargement. Réessayez.')}</Text>
+          </Card>
+        ) : null}
+        {!patientsError && patients && list.length === 0 ? (
+          <Card className="items-center">
+            <Text className="font-sans-semibold text-ink text-center">{t('Aucun patient pour le moment')}</Text>
+          </Card>
+        ) : null}
         {list.map((p) => (
           <Card key={p.id} className="mb-3 flex-row items-center">
             <Avatar initials={p.initials} size={44} tone="light" />

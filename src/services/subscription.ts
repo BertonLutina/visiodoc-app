@@ -33,9 +33,10 @@ export async function getSubscriptionState(providerId: string): Promise<Subscrip
     return { prices: null, active: null };
   }
 
-  const [{ data: hp, error: hpErr }, { data: activeRow, error: activeErr }] = await Promise.all([
+  const [{ data: provider, error: providerErr }, { data: activeRow, error: activeErr }] = await Promise.all([
+    // Le pays est sur `users` : c'est aussi ce que lit la règle d'accès de `subscription_prices`.
     sb
-      .from('healthcare_professionals')
+      .from('users')
       .select('country_id')
       .eq('id', providerId)
       .maybeSingle(),
@@ -49,11 +50,11 @@ export async function getSubscriptionState(providerId: string): Promise<Subscrip
       .maybeSingle(),
   ]);
 
-  if (hpErr) throw new Error(hpErr.message);
+  if (providerErr) throw new Error(providerErr.message);
   if (activeErr) throw new Error(activeErr.message);
 
   let prices: SubscriptionPrices | null = null;
-  const countryId = (hp as { country_id?: string } | null)?.country_id;
+  const countryId = (provider as { country_id?: string } | null)?.country_id;
   if (countryId) {
     const { data: priceRow, error: priceErr } = await sb
       .from('subscription_prices')

@@ -36,13 +36,14 @@ describe('eas.json : séparation UAT / Production', () => {
       'development',
       'development-device',
       'preview',
+      'preview-simulator',
       'production',
       'production-apk',
     ]);
   });
 
   it("les profils dérivés n'ont pas d'env propre : ils héritent de development ou production", () => {
-    for (const profile of ['base', 'development-device', 'production-apk']) {
+    for (const profile of ['base', 'development-device', 'preview-simulator', 'production-apk']) {
       expect(env(profile)).toEqual({});
     }
     expect(eas.build['development-device'].extends).toBe('development');
@@ -72,6 +73,28 @@ describe('eas.json : séparation UAT / Production', () => {
     expect(env('production').EXPO_PUBLIC_APP_ENV).toBe('production');
     expect(env('production').EXPO_PUBLIC_SUPABASE_URL).toBe(PROD_URL);
     expect(JSON.stringify(eas.build.production)).not.toContain(UAT_REF);
+  });
+
+  it('preview-simulator : le build UAT autonome (.app) pour le simulateur iOS', () => {
+    const profile = eas.build['preview-simulator'] as { extends?: string; developmentClient?: boolean; ios?: { simulator?: boolean } };
+    expect(profile.extends).toBe('preview');
+    expect(profile.ios?.simulator).toBe(true);
+    expect(profile.developmentClient).toBeUndefined();
+  });
+
+  // Sans `environment`, EAS donne à un build interne les variables `preview` : production-apk recevait la clé UAT.
+  it.each([
+    ['development', 'development'],
+    ['development-device', 'development'],
+    ['preview', 'preview'],
+    ['preview-simulator', 'preview'],
+    ['production', 'production'],
+    ['production-apk', 'production'],
+  ])('%s prend les variables EAS de %s', (name, expected) => {
+    type Profile = { extends?: string; environment?: string };
+    const environment = (profile?: Profile): string | undefined =>
+      profile?.environment ?? (profile?.extends ? environment(eas.build[profile.extends] as Profile) : undefined);
+    expect(environment(eas.build[name] as Profile)).toBe(expected);
   });
 
   it.each(['development', 'preview', 'production'])('%s : EXPO_PUBLIC_SUPABASE_URL est en https://', (profile) => {

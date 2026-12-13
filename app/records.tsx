@@ -62,7 +62,10 @@ export default function MedicalRecords() {
         <Pressable onPress={() => router.back()} className="p-1 mr-2">
           <ChevronLeft color={colors.ink} size={26} />
         </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Dossier médical')}</Text>
+        <Text className="font-sans-bold text-lg text-ink flex-1">{t('Dossier médical')}</Text>
+        <Pressable onPress={() => router.push('/prescriptions')} accessibilityRole="button" className="bg-primary-50 px-3 py-2 rounded-full">
+          <Text className="font-sans-bold text-xs text-primary">{t('Mes ordonnances')}</Text>
+        </Pressable>
       </View>
 
       {(children ?? []).length > 0 ? (

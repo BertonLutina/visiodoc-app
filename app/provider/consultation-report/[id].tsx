@@ -22,7 +22,7 @@ const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName}
 /**
  * Rapport du prestataire (palier 1) : notes, diagnostic et prescription en TEXTE LIBRE (colonnes `consultations.notes`,
  * `diagnosis`, `prescription`, comme le web). Saisie possible pendant ou après l'appel, sans limite de temps.
- * Aucune ordonnance structurée ici. Les contenus ne sont jamais journalisés.
+ * L'ordonnance structurée a son propre écran (`provider/prescription/[id]`). Les contenus ne sont jamais journalisés.
  */
 export default function ConsultationReportScreen() {
   const t = useT();
@@ -211,6 +211,16 @@ export default function ConsultationReportScreen() {
               <Text className={`font-sans mb-3 ${message.tone === 'error' ? 'text-red-600' : 'text-ink'}`} accessibilityLiveRegion="polite">
                 {message.text}
               </Text>
+            ) : null}
+
+            {editable ? (
+              <Button
+                label={t('Ordonnance numérique')}
+                variant="outline"
+                onPress={() => router.push({ pathname: '/provider/prescription/[id]', params: { id: consultationId } })}
+                disabled={busy !== null}
+                className="mb-3"
+              />
             ) : null}
 
             {!editable ? null : conflict ? (

@@ -25,7 +25,20 @@ describe('subscription service', () => {
 
   it('loads country prices and active subscription for a provider', async () => {
     mockFrom.mockImplementation((table: string) => {
+      // Réponse réelle du serveur UAT : le pays du praticien est sur `users` (comme la RLS des prix).
       if (table === 'healthcare_professionals') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: null,
+                error: { code: '42703', message: 'column healthcare_professionals.country_id does not exist' },
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'users') {
         return {
           select: () => ({
             eq: () => ({

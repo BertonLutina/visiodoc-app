@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { ChevronLeft } from 'lucide-react-native';
@@ -51,26 +51,20 @@ export default function PaymentScreen() {
     if (!html) router.back();
   }, [html]);
 
-  // Fermeture par un retour système / geste sans réponse du widget = écran quitté (`dismissed`, tentative
-  // conservée : on ne sait pas si le patient a été débité). Sans effet si déjà réglé.
-  const navigation = useNavigation();
+  // Fermeture par un retour système / geste sans réponse du widget = écran démonté (`dismissed`, tentative
+  // conservée : on ne sait pas si le patient a été débité). La promesse ne reste jamais pendante (verrou « en cours »,
+  // entrée de la table). Différé d'un tour : un double effet (StrictMode / Fast Refresh en dev) remet `mountedRef`
+  // à true avant l'échéance et ne règle donc PAS la demande. No-op si déjà réglée.
   const mountedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
-    const unsubscribe = navigation.addListener('beforeRemove', () => {
-      if (txnRef) settlePaymentWidget(txnRef, { kind: 'dismissed', reason: 'user_left' });
-    });
     return () => {
-      unsubscribe();
       mountedRef.current = false;
-      // Démontage réel sans `beforeRemove` : la promesse ne reste jamais pendante (verrou « en cours » tenu,
-      // entrée de la table fuitée). Différé d'un tour : un double effet (StrictMode / Fast Refresh en dev) remet
-      // `mountedRef` à true avant l'échéance et ne règle donc PAS la demande. No-op si déjà réglée.
       setTimeout(() => {
         if (!mountedRef.current && txnRef) settlePaymentWidget(txnRef, { kind: 'dismissed', reason: 'user_left' });
       }, 0);
     };
-  }, [navigation, txnRef]);
+  }, [txnRef]);
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>

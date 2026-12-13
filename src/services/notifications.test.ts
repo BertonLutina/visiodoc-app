@@ -101,7 +101,7 @@ describe('notificationRoute', () => {
   const { notificationRoute } = require('./notifications');
   it('route le patient', () => {
     expect(notificationRoute('consultation_started', 'patient')).toBe('/(patient)/appointments');
-    expect(notificationRoute('prescription_issued', 'patient')).toBe('/records');
+    expect(notificationRoute('prescription_issued', 'patient')).toBe('/prescriptions');
     expect(notificationRoute('cancellation_credit', 'patient')).toBe('/(patient)/wallet');
     expect(notificationRoute('provider_absent', 'patient')).toBe('/(patient)/wallet');
   });
@@ -112,7 +112,7 @@ describe('notificationRoute', () => {
   });
   it('traduit action_url web si le type est inconnu', () => {
     expect(notificationRoute('x', 'patient', '/?view=my-consultations')).toBe('/(patient)/appointments');
-    expect(notificationRoute('x', 'patient', '/?view=my-prescriptions')).toBe('/records');
+    expect(notificationRoute('x', 'patient', '/?view=my-prescriptions')).toBe('/prescriptions');
     expect(notificationRoute('x', 'provider', '/?view=my-consultations')).toBeNull();
     expect(notificationRoute('x', 'patient', null)).toBeNull();
   });
