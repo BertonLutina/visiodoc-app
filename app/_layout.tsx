@@ -25,6 +25,7 @@ import { BiometricLock } from '@/components/BiometricLock';
 import { useBiometricOffer } from '@/hooks/useBiometricOffer';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { colors } from '@/theme/colors';
+import { BRAND_COLORS } from '@/theme/brand';
 import { supabaseConfigurationProblem } from '@/lib/supabase';
 import { noteUserActivity } from '@/services/sessionLimits';
 import { checkMinVersion } from '@/services/minVersion';
@@ -107,7 +108,8 @@ export default function RootLayout() {
   });
 
   if (!fontsLoaded) {
-    return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+    // Même vert que l'écran de démarrage natif : pas d'éclair clair entre les deux.
+    return <View style={{ flex: 1, backgroundColor: BRAND_COLORS.dominant }} />;
   }
 
   // Build uat / production mal configuré : écran bloquant plutôt qu'un repli silencieux sur les données mock.
