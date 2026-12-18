@@ -35,6 +35,7 @@ export default function RegisterProvider() {
   const [gender, setGender] = useState<Gender | null>(null); // aucun choix par défaut
   const [countryCode, setCountryCode] = useState('CD'); // RD Congo par défaut
   const [done, setDone] = useState(false);
+  const [specialtyWarning, setSpecialtyWarning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -43,7 +44,7 @@ export default function RegisterProvider() {
     setErrorMsg(null);
     if (!gender) return;
     try {
-      await registerProvider({
+      const result = await registerProvider({
         firstName: form.firstName,
         lastName: form.lastName,
         email: form.email,
@@ -55,6 +56,7 @@ export default function RegisterProvider() {
         city: form.city,
         countryCode,
       });
+      setSpecialtyWarning(result.specialtyWarning);
       setDone(true);
     } catch (e: any) {
       setErrorMsg(authErrorMessage(e));
@@ -83,6 +85,11 @@ export default function RegisterProvider() {
             <Text className="font-sans text-amber-700 text-sm text-center leading-5">
               {t('Notre équipe vérifie vos informations. Vous recevrez un email de confirmation sous 24-48h.')}
             </Text>
+            {specialtyWarning ? (
+              <Text testID="specialty-warning" className="font-sans-semibold text-amber-700 text-sm text-center leading-5 mt-3">
+                {t('Ta spécialité doit être validée par un administrateur.')}
+              </Text>
+            ) : null}
             <Link href="/(auth)/login-provider" className="font-sans-bold text-accent mt-4">
               {t('← Aller à la connexion')}
             </Link>

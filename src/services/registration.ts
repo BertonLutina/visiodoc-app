@@ -3,7 +3,7 @@ import { countryUsesPostnom } from '@/config/countries';
 import { resolveCountryId } from '@/services/activeCountries';
 import { identityNamesIssue } from '@/utils/identityNames';
 import { getAfricanCountry } from '@/config/africanCountries';
-import { toE164 } from '@/utils/phone';
+import { INVALID_PHONE_MESSAGE, isValidE164, mapInvalidPhoneError, toE164 } from '@/utils/phone';
 import { supabase } from '@/lib/supabase';
 import { specKey } from '@/services/specializationCatalog';
 import {
@@ -76,6 +76,7 @@ export function buildRegisterPrestaBody(input: RegisterPrestaInput): RegisterPre
     throw new Error(translate('Choisis ton genre : Masculin ou Féminin.'));
   }
   const phone = toE164(input.phone, dialCodeFor(input.countryCode));
+  if (phone && !isValidE164(phone)) throw new Error(translate(INVALID_PHONE_MESSAGE));
   return {
     email: input.email.trim().toLowerCase(),
     password: input.password,
@@ -213,6 +214,10 @@ async function toRegisterError(error: any): Promise<RegisterPatientError> {
   const kind = kindForStatus(status);
   const retryAfter = kind === 'rate_limited' ? parseRetryAfter(response?.headers?.get?.('Retry-After')) : undefined;
   if (status === 400) {
+    // Numéro refusé par le serveur : message clair, jamais l'erreur générique.
+    if (body?.code === 'INVALID_PHONE_FORMAT') {
+      return new RegisterPatientError(kind, mapInvalidPhoneError({ code: 'INVALID_PHONE_FORMAT' }) as Error);
+    }
     // 400 « Required » : un champ obligatoire manque (le serveur ne dit pas lequel). Refus d'âge = texte du serveur.
     if (body?.error === 'Required') {
       return new RegisterPatientError(
@@ -312,6 +317,7 @@ export async function registerPatientAccount(
   if (!supabase) throw new Error(translate('Backend non configuré.'));
 
   const phone = toE164(input.phone, dialCodeFor(input.countryCode));
+  if (phone && !isValidE164(phone)) throw new Error(translate(INVALID_PHONE_MESSAGE));
   // Téléphone facultatif : vide => clé omise du corps (jamais de chaîne vide).
   const countryId = await resolveCountryId(input.countryCode);
   const language = serverLanguage();
@@ -415,6 +421,7 @@ export type LoginCredentialsErrorKind =
   | 'validation'
   | 'conflict'
   | 'phone_already_used'
+  | 'invalid_phone'
   | 'already_has_login_email'
   | 'rate_limited'
   | 'email_failed'
@@ -458,6 +465,7 @@ const credentialsKind = (status: number | undefined, code: string | undefined): 
   if (status === 400) {
     if (code === 'WEAK_PASSWORD') return 'weak_password';
     if (code === 'INVALID_EMAIL') return 'invalid_email';
+    if (code === 'INVALID_PHONE_FORMAT') return 'invalid_phone';
     if (code === 'PASSWORD_MISMATCH') return 'password_mismatch';
     return 'validation';
   }
@@ -474,6 +482,8 @@ export function loginCredentialsErrorMessage(error: any): string {
       return translate('Un compte existe déjà avec cet email.');
     case 'phone_already_used':
       return translate('Ce numéro est déjà utilisé par un autre compte. Connecte-toi avec ce numéro ou contacte le support.');
+    case 'invalid_phone':
+      return translate(INVALID_PHONE_MESSAGE);
     case 'already_has_login_email':
       return translate('Un e-mail de connexion est déjà associé à ce compte.');
     case 'rate_limited':
@@ -513,7 +523,7 @@ export async function setLoginCredentials(
   email: string,
   newPassword: string,
   confirmPassword: string,
-  role?: 'patient' | 'provider',
+  role: 'patient' | 'provider' = 'patient',
 ): Promise<{ success: true; pending: boolean; email: string }> {
   const cleanEmail = email.trim().toLowerCase();
   if (!EMAIL_FORMAT.test(cleanEmail)) {
@@ -529,7 +539,7 @@ export async function setLoginCredentials(
   if (!supabase) throw new Error(translate('Backend non configuré.'));
 
   const { data, error } = await supabase.functions.invoke('set-login-credentials', {
-    body: { email: cleanEmail, newPassword, confirmPassword, ...(role ? { role } : {}) },
+    body: { email: cleanEmail, newPassword, confirmPassword, role },
   });
   if (error) {
     const { status, body } = await readHttpError(error);
@@ -568,7 +578,7 @@ export async function submitLoginCredentials(
   email: string,
   newPassword: string,
   confirmPassword: string,
-  role?: 'patient' | 'provider',
+  role: 'patient' | 'provider' = 'patient',
 ): Promise<LoginCredentialsOutcome> {
   try {
     const result = await setLoginCredentials(email, newPassword, confirmPassword, role);

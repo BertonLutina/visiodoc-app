@@ -67,7 +67,7 @@ export default function LoginPatient() {
           return (
           <Pressable
             key={`${m.href}-${m.label}`}
-            onPress={() => router.push(m.href)}
+            onPress={() => router.push({ pathname: m.href, params: { role: 'patient' } })}
             className="flex-row items-center bg-surface border border-line rounded-3xl p-4 mb-3"
           >
             <View className={`w-12 h-12 rounded-2xl items-center justify-center mr-3.5 ${m.tint}`}>

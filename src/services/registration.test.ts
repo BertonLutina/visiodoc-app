@@ -75,6 +75,12 @@ const baseInput = {
 };
 
 describe('buildRegisterPrestaBody', () => {
+  it('refuses an invalid phone before any network call', () => {
+    expect(() => buildRegisterPrestaBody({ ...baseInput, phone: '+2431234' })).toThrow(
+      'Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.',
+    );
+  });
+
   it('omits the phone key when the number is empty, keeps it when filled', () => {
     expect(buildRegisterPrestaBody({ ...baseInput, phone: '' })).not.toHaveProperty('phone');
     expect(buildRegisterPrestaBody({ ...baseInput, phone: undefined })).not.toHaveProperty('phone');
@@ -707,10 +713,10 @@ describe('setLoginCredentials', () => {
     await setLoginCredentials(GUIDE_EMAIL, GUIDE_PASSWORD, GUIDE_PASSWORD);
     expect(mockInvoke).toHaveBeenCalledTimes(1);
     expect(mockInvoke).toHaveBeenCalledWith('set-login-credentials', {
-      body: { email: GUIDE_EMAIL, newPassword: GUIDE_PASSWORD, confirmPassword: GUIDE_PASSWORD },
+      body: { email: GUIDE_EMAIL, newPassword: GUIDE_PASSWORD, confirmPassword: GUIDE_PASSWORD, role: 'patient' },
     });
     const body = mockInvoke.mock.calls[0][1].body;
-    expect(Object.keys(body).sort()).toEqual(['confirmPassword', 'email', 'newPassword']);
+    expect(Object.keys(body).sort()).toEqual(['confirmPassword', 'email', 'newPassword', 'role']);
     expect(Object.keys(body)).not.toContain('password');
   });
 
@@ -724,9 +730,19 @@ describe('setLoginCredentials', () => {
     });
   });
 
-  it('G: no role leaves the body unchanged', async () => {
+  it("G: the role is always sent, 'patient' when none is given (a provider is never created as patient by omission)", async () => {
     await setLoginCredentials(GUIDE_EMAIL, GUIDE_PASSWORD, GUIDE_PASSWORD);
-    expect(Object.keys(mockInvoke.mock.calls[0][1].body).sort()).toEqual(['confirmPassword', 'email', 'newPassword']);
+    expect(mockInvoke.mock.calls[0][1].body.role).toBe('patient');
+  });
+
+  it('INVALID_PHONE_FORMAT (400) is mapped to a clear message', async () => {
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: httpError(400, { success: false, code: 'INVALID_PHONE_FORMAT', error: 'x' }),
+    });
+    const err = await run();
+    expect(err.kind).toBe('invalid_phone');
+    expect(loginCredentialsErrorMessage(err)).toBe('Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.');
   });
 
   it('H: 409 PHONE_ALREADY_USED is mapped to a clear French message', async () => {
@@ -747,6 +763,7 @@ describe('setLoginCredentials', () => {
       email: GUIDE_EMAIL,
       newPassword: 'Abcdefghij12',
       confirmPassword: 'Abcdefghij12',
+      role: 'patient',
     });
   });
 

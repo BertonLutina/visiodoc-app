@@ -8,6 +8,7 @@ import { identityNamesIssue } from '@/utils/identityNames';
 import { birthDateIssue, birthDateMessage, normalizePlace } from '@/utils/birthDate';
 import { healthConsentIssue, recordPhoneSignupAcceptances } from '@/services/legal';
 import type { User } from '@/types';
+import { mapInvalidPhoneError } from '@/utils/phone';
 
 /**
  * Valeur de `patients.country` selon le pays du compte. La base attend `RDC` pour la RDC (format du web) ; table
@@ -102,6 +103,8 @@ export async function completePhoneIdentity(userId: string, input: PhoneIdentity
     // Ligne `users` absente (compte auth créé par téléphone sans ligne publique) : on la crée, rôle patient uniquement.
     const insertError = await insertPatientUserRow(userId, profilePatch, identityCountryCode(input));
     if (insertError) {
+      // Numéro refusé par la base (22023) : message clair, pas l'erreur générique.
+      if (insertError.code === '22023') throw mapInvalidPhoneError(insertError);
       if (insertError.code !== '23505') throw failed();
       // Ligne créée entre-temps : une seule nouvelle mise à jour, sans boucle.
       const retry = await updateProfile();

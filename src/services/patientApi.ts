@@ -221,12 +221,16 @@ export async function getPastConsultations(patientId: string): Promise<Consultat
 }
 
 export class SlotUnavailableError extends Error {
-  reason: 'overlap' | 'daily-limit';
-  constructor(reason: 'overlap' | 'daily-limit') {
+  /** `overlap` : créneau pris par un autre patient ; `patient-overlap` : le patient a déjà un rendez-vous qui se chevauche
+   * (y compris en attente de paiement, qui bloque le créneau) ; `daily-limit` : déjà un rendez-vous ce jour-là. */
+  reason: 'overlap' | 'patient-overlap' | 'daily-limit';
+  constructor(reason: 'overlap' | 'patient-overlap' | 'daily-limit') {
     super(
       reason === 'overlap'
         ? translate("Ce créneau vient d'être réservé, choisissez-en un autre.")
-        : translate('Vous avez déjà un rendez-vous ce jour-là avec ce professionnel.'),
+        : reason === 'patient-overlap'
+          ? translate('Vous avez déjà un rendez-vous qui se chevauche, finalisez-le ou annulez-le.')
+          : translate('Vous avez déjà un rendez-vous ce jour-là avec ce professionnel.'),
     );
     this.name = 'SlotUnavailableError';
     this.reason = reason;
@@ -238,12 +242,14 @@ export const RETURN_PATH = '/(patient)/appointments';
 
 /** Rejet du verrou serveur `consultation_payment_lock` à l'insertion (jamais ré-essayé par un `update`). */
 export class BookingRejectedError extends Error {
-  reason: 'payment_locked' | 'amount_out_of_range';
-  constructor(reason: 'payment_locked' | 'amount_out_of_range') {
+  reason: 'payment_locked' | 'amount_out_of_range' | 'not_bookable';
+  constructor(reason: 'payment_locked' | 'amount_out_of_range' | 'not_bookable') {
     super(
       reason === 'amount_out_of_range'
         ? translate('Le tarif de cette consultation a changé. Actualise la fiche du praticien puis réessaie.')
-        : translate("Cette opération de paiement n'est pas autorisée depuis l'application. Réessaie depuis tes rendez-vous."),
+        : reason === 'not_bookable'
+          ? translate("Ce praticien n'est plus réservable.")
+          : translate("Cette opération de paiement n'est pas autorisée depuis l'application. Réessaie depuis tes rendez-vous."),
     );
     this.name = 'BookingRejectedError';
     this.reason = reason;
@@ -301,13 +307,19 @@ export async function bookConsultation(input: BookConsultationInput): Promise<{ 
     // Refus serveur propres aux enfants : message traduit, jamais le texte brut.
     const childCode = input.childId ? childErrorCode(error) : null;
     if (childCode) throw new ChildBookingError(childErrorText(childCode));
-    if (error.code === '23P01') throw new SlotUnavailableError('overlap');
+    if (error.code === '23P01') {
+      // Deux contraintes : `no_overlapping_patient_bookings` (le patient lui-même) et `no_overlapping_bookings` (le praticien).
+      const text = `${error.message ?? ''} ${(error as { details?: string }).details ?? ''}`;
+      throw new SlotUnavailableError(text.includes('no_overlapping_patient_bookings') ? 'patient-overlap' : 'overlap');
+    }
     if (error.code === '23505' && error.message?.includes('one_booking_per_provider_per_day')) {
       throw new SlotUnavailableError('daily-limit');
     }
     const message: string = error.message ?? '';
     if (message.includes('insert_amount_out_of_range')) throw new BookingRejectedError('amount_out_of_range');
     if (message.includes('payment_fields_locked')) throw new BookingRejectedError('payment_locked');
+    // 42501 sans autre motif : RLS de l'insertion refusée, le praticien n'a plus de tarif actif dans son pays.
+    if (error.code === '42501') throw new BookingRejectedError('not_bookable');
     throw error;
   }
   return { id: data.id };
