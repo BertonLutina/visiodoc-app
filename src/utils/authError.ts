@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/core';
+import { INVALID_PHONE_MESSAGE } from '@/utils/phone';
 import { isSessionExpiry } from '@/services/sessionExpiry';
 
 /** Refus de connexion d'un prestataire dont la garde (`providerGate`) ne donne pas d'accès. */
@@ -99,11 +100,12 @@ export function mapDuplicateContactError<E>(error: E): E | Error {
  * le refus `weak_password` / `pwned`).
  */
 export function edgeFunctionError(
-  body: { error?: unknown; error_code?: unknown; reasons?: unknown } | null | undefined,
+  body: { error?: unknown; error_code?: unknown; reasons?: unknown; code?: unknown } | null | undefined,
   fallbackMessage = '',
 ): Error & { error_code?: string; reasons?: string[] } {
   // Jamais de message vide : corps sans `error` texte → message de repli, sinon message générique.
   const message =
+    (body?.code === 'INVALID_PHONE_FORMAT' && translate(INVALID_PHONE_MESSAGE)) ||
     (body?.error === PHONE_TAKEN_MESSAGE && translate(PHONE_TAKEN_MESSAGE)) ||
     (typeof body?.error === 'string' && body.error) ||
     fallbackMessage ||

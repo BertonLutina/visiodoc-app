@@ -471,6 +471,8 @@ export const en: Record<string, string> = {
   "Ton compte est en attente de validation par notre équipe.": "Your account is awaiting validation by our team.",
   "Ton profil a été refusé. Contacte le support pour en savoir plus.": "Your profile was declined. Contact support to find out more.",
   "Ton profil est incomplet. Finalise ton dossier pour continuer.": "Your profile is incomplete. Complete your file to continue.",
+  "Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.": "Invalid number for this country. Check the dial code and the number.",
+  "Ta spécialité doit être validée par un administrateur.": "Your specialty must be validated by an administrator.",
   "Ton compte est suspendu. Contacte le support.": "Your account is suspended. Contact support.",
   "Ton professionnel de santé,": "Your healthcare provider,",
   "Votre numéro": "Your number",

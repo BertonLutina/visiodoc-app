@@ -38,6 +38,7 @@ import { sendProviderDocsOnce } from '@/services/providerDocsWhatsapp';
 import { createSessionExpiryTracker } from '@/services/sessionExpiryTracker';
 import { resolveCountryId } from '@/services/activeCountries';
 import { buildProfilePatch } from '@/services/profilePatch';
+import { mapInvalidPhoneError, phoneIssue } from '@/utils/phone';
 import { currentPatient } from '@/data/mock';
 import { currentProvider } from '@/data/mockProvider';
 import * as biometrics from '@/services/biometrics';
@@ -125,7 +126,7 @@ interface AuthContextType {
     email: string,
     newPassword: string,
     confirmPassword: string,
-    role?: 'patient' | 'provider',
+    role: 'patient' | 'provider',
   ) => Promise<{ user: User; outcome: LoginCredentialsOutcome }>;
   /** Abandon de l'étape e-mail + mot de passe : la session créée par l'OTP est fermée. */
   cancelLoginCredentials: () => void;
@@ -140,7 +141,8 @@ interface AuthContextType {
   sendPasswordReset: (email: string) => Promise<void>;
   /** Inscription patient : `requiresEmailConfirmation` vrai = e-mail à confirmer, pas de session ouverte. */
   registerPatient: (input: RegisterPatientInput) => Promise<{ requiresEmailConfirmation: boolean }>;
-  registerProvider: (input: RegisterProviderInput) => Promise<void>;
+  /** `specialtyWarning` vrai : la spécialité saisie doit être validée par un administrateur (réponse de `register-presta`). */
+  registerProvider: (input: RegisterProviderInput) => Promise<{ specialtyWarning: boolean }>;
   /** Ne modifie jamais les colonnes `avatar_*` : la photo passe par `finalize-avatar` (voir `src/services/avatar.ts`). */
   updateProfile: (
     partial: Partial<Pick<User, 'firstName' | 'lastName' | 'phone' | 'countryCode' | 'preferredLanguage'>>,
@@ -594,7 +596,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     newPassword: string,
     confirmPassword: string,
-    role?: 'patient' | 'provider',
+    role: 'patient' | 'provider',
   ): Promise<{ user: User; outcome: LoginCredentialsOutcome }> => {
     const userId = awaitingCredentialsRef.current;
     if (!supabaseConfigured || !supabase || !userId) {
@@ -727,7 +729,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const registerProvider = async (input: RegisterProviderInput) => {
+  const registerProvider = async (input: RegisterProviderInput): Promise<{ specialtyWarning: boolean }> => {
     setLoading(true);
     try {
       if (supabaseConfigured && supabase) {
@@ -767,9 +769,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         if (data?.error) throw edgeFunctionError(data);
         // Pas de connexion auto : le compte doit d'abord être validé par l'admin.
-      } else {
-        await new Promise((r) => setTimeout(r, 400));
+        // `specialtyWarning` : le serveur signale une spécialité hors catalogue (à valider par un administrateur).
+        return { specialtyWarning: Boolean(data?.specialtyWarning) };
       }
+      await new Promise((r) => setTimeout(r, 400));
+      return { specialtyWarning: false };
     } finally {
       setLoading(false);
     }
@@ -787,10 +791,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       if (supabaseConfigured && supabase && user) {
+        const phoneProblem = phoneIssue(partial.phone);
+        if (phoneProblem) throw new Error(phoneProblem);
         const patch = await buildProfilePatch(partial);
         if (Object.keys(patch).length) {
           const { error } = await supabase.from('users').update(patch).eq('id', user.id);
-          if (error) throw mapDuplicateContactError(mapCountryNotOpenError(error));
+          if (error) throw mapInvalidPhoneError(mapDuplicateContactError(mapCountryNotOpenError(error)));
         }
       }
       setUser((u) => (u ? { ...u, ...partial } : u));

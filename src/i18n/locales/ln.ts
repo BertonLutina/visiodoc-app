@@ -471,6 +471,8 @@ export const ln: Record<string, string> = {
   "Ton compte est en attente de validation par notre équipe.": "Compte na yo ezali kozela bondimi ya équipe na biso.",
   "Ton profil a été refusé. Contacte le support pour en savoir plus.": "Profil na yo ekangami. Benga support mpo na koyeba mingi.",
   "Ton profil est incomplet. Finalise ton dossier pour continuer.": "Profil na yo esili te. Suka dossier na yo mpo na kokoba.",
+  "Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.": "Nimero ezali malamu te mpo na ekolo oyo. Tala indicatif mpe nimero.",
+  "Ta spécialité doit être validée par un administrateur.": "Spécialité na yo esengeli kondimama na administrateur.",
   "Ton compte est suspendu. Contacte le support.": "Compte na yo emibwakami. Benga support.",
   "Ton professionnel de santé,": "Mosali na yo ya bokolongono,",
   "Votre numéro": "Nimero na yo",

@@ -471,6 +471,8 @@ export const sw: Record<string, string> = {
   "Ton compte est en attente de validation par notre équipe.": "Akaunti yako inasubiri uthibitisho na timu yetu.",
   "Ton profil a été refusé. Contacte le support pour en savoir plus.": "Wasifu wako umekataliwa. Wasiliana na usaidizi kujua zaidi.",
   "Ton profil est incomplet. Finalise ton dossier pour continuer.": "Wasifu wako haujakamilika. Kamilisha faili yako ili uendelee.",
+  "Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.": "Nambari si sahihi kwa nchi hii. Angalia msimbo wa nchi na nambari.",
+  "Ta spécialité doit être validée par un administrateur.": "Taaluma yako lazima idhinishwe na msimamizi.",
   "Ton compte est suspendu. Contacte le support.": "Akaunti yako imesimamishwa. Wasiliana na usaidizi.",
   "Ton professionnel de santé,": "Mtoa huduma wako wa afya,",
   "Votre numéro": "Namba yako",
