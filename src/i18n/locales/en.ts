@@ -473,6 +473,8 @@ export const en: Record<string, string> = {
   "Ton profil est incomplet. Finalise ton dossier pour continuer.": "Your profile is incomplete. Complete your file to continue.",
   "Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.": "Invalid number for this country. Check the dial code and the number.",
   "Ta spécialité doit être validée par un administrateur.": "Your specialty must be validated by an administrator.",
+  "Vous avez déjà un rendez-vous qui se chevauche, finalisez-le ou annulez-le.": "You already have an appointment that overlaps: finish it or cancel it.",
+  "Ce praticien n'est plus réservable.": "This practitioner can no longer be booked.",
   "Ton compte est suspendu. Contacte le support.": "Your account is suspended. Contact support.",
   "Ton professionnel de santé,": "Your healthcare provider,",
   "Votre numéro": "Your number",

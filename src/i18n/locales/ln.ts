@@ -473,6 +473,8 @@ export const ln: Record<string, string> = {
   "Ton profil est incomplet. Finalise ton dossier pour continuer.": "Profil na yo esili te. Suka dossier na yo mpo na kokoba.",
   "Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.": "Nimero ezali malamu te mpo na ekolo oyo. Tala indicatif mpe nimero.",
   "Ta spécialité doit être validée par un administrateur.": "Spécialité na yo esengeli kondimama na administrateur.",
+  "Vous avez déjà un rendez-vous qui se chevauche, finalisez-le ou annulez-le.": "Ozali na rendez-vous oyo ekutani: osilisa yango to tika yango.",
+  "Ce praticien n'est plus réservable.": "Monganga oyo akoki lisusu kozwa rendez-vous te.",
   "Ton compte est suspendu. Contacte le support.": "Compte na yo emibwakami. Benga support.",
   "Ton professionnel de santé,": "Mosali na yo ya bokolongono,",
   "Votre numéro": "Nimero na yo",

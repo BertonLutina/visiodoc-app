@@ -291,9 +291,9 @@ export default function DoctorProfile() {
           ) : (
             <>
               <Text className="font-sans text-muted text-center mb-4">
-                {doctorError ?? t('Praticien introuvable.')}
+                {doctorError ?? t("Ce praticien n'est plus réservable.")}
               </Text>
-              <Button label={t('Réessayer')} variant="outline" onPress={reloadDoctor} />
+              {doctorError ? <Button label={t('Réessayer')} variant="outline" onPress={reloadDoctor} /> : null}
             </>
           )}
         </View>

@@ -473,6 +473,8 @@ export const sw: Record<string, string> = {
   "Ton profil est incomplet. Finalise ton dossier pour continuer.": "Wasifu wako haujakamilika. Kamilisha faili yako ili uendelee.",
   "Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.": "Nambari si sahihi kwa nchi hii. Angalia msimbo wa nchi na nambari.",
   "Ta spécialité doit être validée par un administrateur.": "Taaluma yako lazima idhinishwe na msimamizi.",
+  "Vous avez déjà un rendez-vous qui se chevauche, finalisez-le ou annulez-le.": "Tayari una miadi inayoingiliana: ikamilishe au ighairi.",
+  "Ce praticien n'est plus réservable.": "Daktari huyu hawezi kuhifadhiwa tena.",
   "Ton compte est suspendu. Contacte le support.": "Akaunti yako imesimamishwa. Wasiliana na usaidizi.",
   "Ton professionnel de santé,": "Mtoa huduma wako wa afya,",
   "Votre numéro": "Namba yako",

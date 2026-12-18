@@ -1,5 +1,6 @@
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { SPECIALIZATIONS } from '@/config/specializations';
+import { specialtyLabel } from '@/services/specialtyChange';
 
 /** Normalisation commune (sans accents, minuscules) pour comparer les libellés. */
 export const specKey = (s: string) =>
@@ -23,13 +24,25 @@ export const specCode = (s: string) =>
  */
 export async function getApprovedSpecializations(): Promise<string[]> {
   if (useMock()) return SPECIALIZATIONS;
-  const { data, error } = await supabase!
-    .from(TABLE)
-    .select('label')
-    .eq('is_active', true)
-    .order('label');
-  if (error || !data?.length) return SPECIALIZATIONS;
-  return mergeCatalog(SPECIALIZATIONS, data.map((r: any) => r.label as string));
+  const official = await readOfficialCatalog();
+  if (!official.length) return SPECIALIZATIONS;
+  return mergeCatalog(SPECIALIZATIONS, official.map((r) => r.label));
+}
+
+/**
+ * Catalogue officiel : `specialties(id, labels)` (la colonne `service_types.label` est supprimée sur Pro).
+ * Repli sur `service_types` pour un environnement qui n'a pas encore migré ; liste vide si rien n'est lisible.
+ */
+async function readOfficialCatalog(): Promise<{ id: string; label: string }[]> {
+  const { data: rows, error: specialtiesError } = await supabase!.from('specialties').select('id, labels');
+  if (!specialtiesError && rows?.length) {
+    return rows
+      .map((r: any) => ({ id: String(r.id), label: specialtyLabel(r.labels, 'fr') }))
+      .filter((r) => r.id && r.label);
+  }
+  const { data, error } = await supabase!.from(TABLE).select('id, label').eq('is_active', true);
+  if (error || !data) return [];
+  return data.map((r: any) => ({ id: String(r.id), label: String(r.label) }));
 }
 
 /**
@@ -38,9 +51,7 @@ export async function getApprovedSpecializations(): Promise<string[]> {
  */
 export async function getServiceTypeCatalog(): Promise<{ id: string; label: string }[]> {
   if (useMock()) return [];
-  const { data, error } = await supabase!.from(TABLE).select('id, label').eq('is_active', true);
-  if (error || !data) return [];
-  return data.map((r: any) => ({ id: String(r.id), label: String(r.label) }));
+  return readOfficialCatalog();
 }
 
 export function mergeCatalog(base: string[], extra: string[]): string[] {
