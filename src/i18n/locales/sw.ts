@@ -475,6 +475,8 @@ export const sw: Record<string, string> = {
   "Ta spécialité doit être validée par un administrateur.": "Taaluma yako lazima idhinishwe na msimamizi.",
   "Vous avez déjà un rendez-vous qui se chevauche, finalisez-le ou annulez-le.": "Tayari una miadi inayoingiliana: ikamilishe au ighairi.",
   "Ce praticien n'est plus réservable.": "Daktari huyu hawezi kuhifadhiwa tena.",
+  "Ce compte n'est pas un compte patient. Utilise l'entrée praticien.": "Akaunti hii si ya mgonjwa. Tumia mlango wa daktari.",
+  "Ce compte n'est pas un compte praticien. Utilise l'entrée patient.": "Akaunti hii si ya daktari. Tumia mlango wa mgonjwa.",
   "Ton compte est suspendu. Contacte le support.": "Akaunti yako imesimamishwa. Wasiliana na usaidizi.",
   "Ton professionnel de santé,": "Mtoa huduma wako wa afya,",
   "Votre numéro": "Namba yako",

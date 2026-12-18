@@ -51,7 +51,7 @@ export default function PasswordLoginProvider() {
     setUnconfirmedEmail(null);
     setBusy(true);
     try {
-      const u = await signInWithProvider(provider);
+      const u = await signInWithProvider(provider, 'provider');
       if (u) router.replace(providerHomeHref(u));
     } catch (e: any) {
       handleError(e);

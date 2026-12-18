@@ -475,6 +475,8 @@ export const en: Record<string, string> = {
   "Ta spécialité doit être validée par un administrateur.": "Your specialty must be validated by an administrator.",
   "Vous avez déjà un rendez-vous qui se chevauche, finalisez-le ou annulez-le.": "You already have an appointment that overlaps: finish it or cancel it.",
   "Ce praticien n'est plus réservable.": "This practitioner can no longer be booked.",
+  "Ce compte n'est pas un compte patient. Utilise l'entrée praticien.": "This account is not a patient account. Use the practitioner entry.",
+  "Ce compte n'est pas un compte praticien. Utilise l'entrée patient.": "This account is not a practitioner account. Use the patient entry.",
   "Ton compte est suspendu. Contacte le support.": "Your account is suspended. Contact support.",
   "Ton professionnel de santé,": "Your healthcare provider,",
   "Votre numéro": "Your number",

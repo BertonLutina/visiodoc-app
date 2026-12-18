@@ -129,7 +129,7 @@ export default function PhoneLogin() {
   const onVerify = async () => {
     setErrorMsg(null);
     try {
-      const result = await verifyPhoneOtp(fullPhone, code);
+      const result = await verifyPhoneOtp(fullPhone, code, isProvider ? 'provider' : 'patient');
       // MOB-1211-1 : un patient sans identité renseigne d'abord nom, genre, date de naissance (18 ans), ville, commune.
       if (!isProvider && result.user && needsPhoneIdentity(result.user)) {
         setCode('');

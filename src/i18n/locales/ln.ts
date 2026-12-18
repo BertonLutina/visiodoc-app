@@ -475,6 +475,8 @@ export const ln: Record<string, string> = {
   "Ta spécialité doit être validée par un administrateur.": "Spécialité na yo esengeli kondimama na administrateur.",
   "Vous avez déjà un rendez-vous qui se chevauche, finalisez-le ou annulez-le.": "Ozali na rendez-vous oyo ekutani: osilisa yango to tika yango.",
   "Ce praticien n'est plus réservable.": "Monganga oyo akoki lisusu kozwa rendez-vous te.",
+  "Ce compte n'est pas un compte patient. Utilise l'entrée praticien.": "Compte oyo ezali ya malade te. Salela porte ya monganga.",
+  "Ce compte n'est pas un compte praticien. Utilise l'entrée patient.": "Compte oyo ezali ya monganga te. Salela porte ya malade.",
   "Ton compte est suspendu. Contacte le support.": "Compte na yo emibwakami. Benga support.",
   "Ton professionnel de santé,": "Mosali na yo ya bokolongono,",
   "Votre numéro": "Nimero na yo",

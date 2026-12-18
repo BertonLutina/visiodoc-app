@@ -53,6 +53,27 @@ export function isRoleNotAllowed(e: any): boolean {
   return e?.message === ROLE_NOT_ALLOWED;
 }
 
+/** Code d'erreur : le compte n'a pas le rôle de la porte utilisée (patient / praticien). */
+export const ROLE_MISMATCH_PREFIX = 'ROLE_MISMATCH:';
+
+export function roleMismatchError(expected: 'patient' | 'provider'): Error {
+  return new Error(`${ROLE_MISMATCH_PREFIX}${expected}`);
+}
+
+/** Rôle de la porte refusée si l'erreur en est une, sinon `null`. */
+export function roleMismatchExpected(e: any): 'patient' | 'provider' | null {
+  const m = typeof e?.message === 'string' ? e.message : '';
+  if (!m.startsWith(ROLE_MISMATCH_PREFIX)) return null;
+  return m.slice(ROLE_MISMATCH_PREFIX.length) === 'provider' ? 'provider' : 'patient';
+}
+
+/** Même comportement que le web : jamais d'espace de l'autre rôle, un message qui renvoie vers la bonne porte. */
+export function roleMismatchMessage(expected: 'patient' | 'provider'): string {
+  return expected === 'patient'
+    ? translate("Ce compte n'est pas un compte patient. Utilise l'entrée praticien.")
+    : translate("Ce compte n'est pas un compte praticien. Utilise l'entrée patient.");
+}
+
 /** Texte exact du guide (0.3), point final compris. */
 export function roleNotAllowedMessage(): string {
   return translate("Vous n'êtes pas autorisé ici, utilisez la version web.");
@@ -145,6 +166,8 @@ export function authErrorMessage(e: any): string {
   const msg = (e?.message ?? '').toString();
   const lower = msg.toLowerCase();
   if (msg === ROLE_NOT_ALLOWED) return roleNotAllowedMessage();
+  const mismatch = roleMismatchExpected(e);
+  if (mismatch) return roleMismatchMessage(mismatch);
   const refusal = providerRefusal(e);
   if (refusal) return providerRefusalMessage(refusal);
   const pwned = pwnedPasswordMessage(e);
