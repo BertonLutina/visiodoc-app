@@ -33,6 +33,7 @@ import { getServiceTypeCatalog } from '@/services/specializationCatalog';
 import { mapCountryNotOpenError } from '@/services/registration';
 import { legalServerErrorMessage } from '@/services/legal';
 import { completePhoneIdentity, type PhoneIdentityInput } from '@/services/patientIdentity';
+import { completeProviderPhoneProfile, type ProviderPhoneIdentityInput } from '@/services/providerPhoneSignup';
 import { isSessionExpiry, onSessionExpired, reportSessionExpiry, triggerSessionExpired } from '@/services/sessionExpiry';
 import { sessionClock } from '@/services/sessionLimits';
 import { sendProviderDocsOnce } from '@/services/providerDocsWhatsapp';
@@ -136,6 +137,8 @@ interface AuthContextType {
    * `userId` = compte issu du code (la session existe déjà, même si l'app n'est pas encore ouverte).
    */
   completePatientIdentity: (userId: string, input: PhoneIdentityInput) => Promise<void>;
+  /** Praticien inscrit par téléphone : crée son compte via la fonction serveur `provision-user` (B1). */
+  completeProviderIdentity: (userId: string, input: ProviderPhoneIdentityInput) => Promise<{ specialtyWarning: boolean }>;
   /** Connexion sociale (Google, Microsoft/Outlook…). Renvoie l'utilisateur connecté. */
   signInWithProvider: (provider: OAuthProvider, expectedRole: MobileRole) => Promise<User | null>;
   /** Envoie un email de réinitialisation de mot de passe. */
@@ -720,6 +723,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const completeProviderIdentity = async (userId: string, input: ProviderPhoneIdentityInput) => {
+    const result = await completeProviderPhoneProfile(input);
+    setUser((u) =>
+      u && u.id === userId
+        ? { ...u, firstName: input.firstName.trim(), lastName: input.lastName.trim(), postNom: input.postNom?.trim() || undefined, doctorStatus: 'profil_incomplet' }
+        : u,
+    );
+    return result;
+  };
+
   const sendPasswordReset = async (email: string) => {
     if (!supabaseConfigured || !supabase) {
       await new Promise((r) => setTimeout(r, 400));
@@ -911,6 +924,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       saveLoginCredentials,
       cancelLoginCredentials,
       completePatientIdentity,
+      completeProviderIdentity,
       signInWithProvider,
       sendPasswordReset,
       registerPatient,

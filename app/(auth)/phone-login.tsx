@@ -14,6 +14,9 @@ import { DateField } from '@/components/DateField';
 import { colors } from '@/theme/colors';
 import { birthDateIssue, birthDateMessage } from '@/utils/birthDate';
 import { needsPhoneIdentity } from '@/services/patientIdentity';
+import { needsProviderIdentity } from '@/services/providerPhoneSignup';
+import { Autocomplete } from '@/components/Autocomplete';
+import { SPECIALIZATIONS } from '@/config/specializations';
 import { CountryPicker } from '@/components/CountryPicker';
 import { useActiveCountries } from '@/hooks/useActiveCountries';
 import { countryUsesPostnom } from '@/config/countries';
@@ -38,7 +41,7 @@ import { useT } from '@/i18n';
 
 export default function PhoneLogin() {
   const t = useT();
-  const { sendPhoneOtp, verifyPhoneOtp, saveLoginCredentials, cancelLoginCredentials, completePatientIdentity, loading } =
+  const { sendPhoneOtp, verifyPhoneOtp, saveLoginCredentials, cancelLoginCredentials, completePatientIdentity, completeProviderIdentity, loading } =
     useAuth();
   // Un ancien lien profond peut encore passer `?channel=whatsapp` : ignoré, le canal vient du serveur.
   const { role } = useLocalSearchParams<{ role?: string }>();
@@ -59,6 +62,8 @@ export default function PhoneLogin() {
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [city, setCity] = useState('');
   const [commune, setCommune] = useState('');
+  const [specialization, setSpecialization] = useState('Médecine générale');
+  const [licenseNumber, setLicenseNumber] = useState('');
   const [healthConsent, setHealthConsent] = useState<boolean>(HEALTH_CONSENT_DEFAULT); // décision produit, voir legalVersions.ts
   // Connexion : aucun choix de Visiodoc. Pays de l'étape d'identité (création du compte) : le pays ouvert, ou celui
   // choisi s'il y en a plusieurs ; absent (aucun pays lisible) : rien n'est affiché et rien n'est inventé.
@@ -138,6 +143,14 @@ export default function PhoneLogin() {
         setStep('identity');
         return;
       }
+      // B1 : praticien au numéro neuf (aucune ligne `users`) : identité praticien, le compte est créé par `provision-user`.
+      if (isProvider && result.user && needsProviderIdentity(result.user)) {
+        setCode('');
+        setIdentityUserId(result.user.id);
+        setAfterIdentity(result.needsLoginCredentials ? 'credentials' : 'home');
+        setStep('identity');
+        return;
+      }
       if (result.needsLoginCredentials) {
         setCode('');
         setStep('credentials');
@@ -152,6 +165,30 @@ export default function PhoneLogin() {
   const onSaveIdentity = async () => {
     setErrorMsg(null);
     if (!identityUserId) return;
+    if (isProvider) {
+      setSaving(true);
+      try {
+        const { specialtyWarning } = await completeProviderIdentity(identityUserId, {
+          firstName: identityFirstName,
+          lastName: identityLastName,
+          postNom: identityPostNom,
+          gender,
+          city,
+          specialization,
+          licenseNumber,
+          countryCode,
+        });
+        if (countryCode) void recordPlaceIfNew(city, '', countryCode);
+        if (specialtyWarning) Alert.alert(t('Ta spécialité doit être validée par un administrateur.'));
+        if (afterIdentity === 'credentials') setStep('credentials');
+        else router.replace('/(provider)');
+      } catch (e: any) {
+        setErrorMsg(authErrorMessage(e));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     // Consentement santé : contrôlé avant tout appel réseau.
     const consentIssue = healthConsentIssue(healthConsent);
     if (consentIssue) {
@@ -323,22 +360,38 @@ export default function PhoneLogin() {
               <Field label={t('Post-nom')} placeholder="Mbala" value={identityPostNom} onChangeText={setIdentityPostNom} />
             ) : null}
             <GenderField value={gender} onChange={setGender} />
-            <DateField
-              label={t('Date de naissance')}
-              value={dateOfBirth}
-              onChange={setDateOfBirth}
-              placeholder={t('Choisir une date')}
-              maximumDate={new Date()}
-              startOnYearSelection
-            />
+            {isProvider ? null : (
+              <DateField
+                label={t('Date de naissance')}
+                value={dateOfBirth}
+                onChange={setDateOfBirth}
+                placeholder={t('Choisir une date')}
+                maximumDate={new Date()}
+                startOnYearSelection
+              />
+            )}
             <CityCommuneFields
+              cityOnly={isProvider}
               city={city}
               commune={commune}
               countryCode={countryCode}
               onCityChange={setCity}
               onCommuneChange={setCommune}
             />
-            <HealthConsentCheckbox checked={healthConsent} onChange={setHealthConsent} />
+            {isProvider ? (
+              <>
+                <Autocomplete
+                  label={t('Spécialisation')}
+                  value={specialization}
+                  onChangeText={setSpecialization}
+                  options={SPECIALIZATIONS}
+                  placeholder={t('Ex : Cardiologie')}
+                />
+                <Field label={t('N° Licence')} placeholder="SN-MG-2019-0042" value={licenseNumber} onChangeText={setLicenseNumber} />
+              </>
+            ) : (
+              <HealthConsentCheckbox checked={healthConsent} onChange={setHealthConsent} />
+            )}
             {errorMsg ? (
               <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
                 <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
@@ -355,8 +408,7 @@ export default function PhoneLogin() {
                 ) ||
                 !city.trim() ||
                 !gender ||
-                !dateOfBirth ||
-                !healthConsent
+                (isProvider ? !specialization.trim() || !licenseNumber.trim() : !dateOfBirth || !healthConsent)
               }
               onPress={onSaveIdentity}
             />

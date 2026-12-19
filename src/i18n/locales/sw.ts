@@ -1035,4 +1035,12 @@ export const sw: Record<string, string> = {
   "Le patient, le praticien et la consultation d'une ordonnance ne peuvent pas être modifiés.": "Mgonjwa, daktari na ushauri wa maagizo haviwezi kubadilishwa.",
   "Cette ordonnance n'est plus un brouillon. Rechargez la page.": "Maagizo haya si rasimu tena. Pakia ukurasa upya.",
   "ou": "au",
+  "Type de compte invalide. Réessaie.": "Aina ya akaunti si sahihi. Jaribu tena.",
+  "Aucun numéro ni e-mail sur ce compte. Reconnecte-toi.": "Hakuna nambari ya simu wala barua pepe kwenye akaunti hii. Ingia tena.",
+  "Identité incomplète : renseigne prénom, nom, genre, date de naissance et ville.": "Utambulisho haujakamilika: jaza jina la kwanza, jina la ukoo, jinsia, tarehe ya kuzaliwa na mji.",
+  "Numéro de licence invalide (3 à 40 caractères : lettres, chiffres, tiret, barre oblique).": "Nambari ya leseni si sahihi (herufi 3 hadi 40: herufi, tarakimu, kistari, mkwaju).",
+  "Cette adresse e-mail est déjà utilisée par un autre compte.": "Barua pepe hii tayari inatumiwa na akaunti nyingine.",
+  "Ce numéro appartient à l'autre type de compte. Utilise l'autre entrée.": "Nambari hii ni ya aina nyingine ya akaunti. Tumia mlango mwingine.",
+  "Choisis ta spécialisation.": "Chagua taaluma yako.",
+  "Ta session a expiré. Reconnecte-toi.": "Kipindi chako kimeisha. Ingia tena.",
 };

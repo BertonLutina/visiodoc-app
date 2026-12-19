@@ -1,9 +1,9 @@
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { translate } from '@/i18n/core';
 import { isGender, mapCountryNotOpenError, type Gender } from '@/services/registration';
-import { COUNTRIES, countryUsesPostnom } from '@/config/countries';
+import { countryUsesPostnom } from '@/config/countries';
 import { FALLBACK_COUNTRY_CODE, resolveCountryId } from '@/services/activeCountries';
-import { generatePatientPublicId } from '@/utils/publicId';
+import { provisionUser } from '@/services/provisionUser';
 import { identityNamesIssue } from '@/utils/identityNames';
 import { birthDateIssue, birthDateMessage, normalizePlace } from '@/utils/birthDate';
 import { healthConsentIssue, recordPhoneSignupAcceptances } from '@/services/legal';
@@ -100,17 +100,22 @@ export async function completePhoneIdentity(userId: string, input: PhoneIdentity
   if (userError) throw mapCountryNotOpenError(userError);
   // Un update qui ne touche aucune ligne ne renvoie pas d'erreur : ne jamais conclure à un succès silencieux.
   if (!updatedUsers || updatedUsers.length === 0) {
-    // Ligne `users` absente (compte auth créé par téléphone sans ligne publique) : on la crée, rôle patient uniquement.
-    const insertError = await insertPatientUserRow(userId, profilePatch, identityCountryCode(input));
-    if (insertError) {
-      // Numéro refusé par la base (22023) : message clair, pas l'erreur générique.
-      if (insertError.code === '22023') throw mapInvalidPhoneError(insertError);
-      if (insertError.code !== '23505') throw failed();
-      // Ligne créée entre-temps : une seule nouvelle mise à jour, sans boucle.
-      const retry = await updateProfile();
-      if (retry.error) throw mapCountryNotOpenError(retry.error);
-      if (!retry.data || retry.data.length === 0) throw failed();
-    }
+    // Ligne `users` absente (compte auth créé par téléphone sans ligne publique) : jamais d'écriture directe,
+    // la fonction serveur `provision-user` la crée (décision de Chris du 18/12), puis on complète le profil.
+    await provisionUser({
+      role: 'patient',
+      countryId: accountCountryId,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      postNom: input.postNom,
+      gender: input.gender as Gender,
+      dateOfBirth: input.dateOfBirth,
+      city: input.city,
+      commune: input.commune,
+    });
+    const retry = await updateProfile();
+    if (retry.error) throw mapCountryNotOpenError(retry.error);
+    if (!retry.data || retry.data.length === 0) throw failed();
   }
 
   const { error: patientError } = await supabase
@@ -128,34 +133,6 @@ export async function completePhoneIdentity(userId: string, input: PhoneIdentity
   await recordPhoneSignupAcceptances();
 
   await recordPlacesBestEffort(input);
-}
-
-/** Insère la ligne `users` d'un patient téléphone ; renvoie l'erreur éventuelle (jamais un autre rôle). */
-async function insertPatientUserRow(
-  userId: string,
-  profile: Record<string, unknown>,
-  countryCode: string,
-): Promise<{ code?: string; message?: string } | null> {
-  if (!supabase) return { message: 'no client' };
-  const { data: authData, error: authError } = await supabase.auth.getUser();
-  const rawPhone = authData?.user?.phone;
-  const digits = (rawPhone ?? '').replace(/\D/g, '');
-  if (authError || !digits) return { message: 'no phone' };
-  // L'UUID de `countries` diffère entre UAT et Pro : on le lit en base par le code du pays du compte (essai UAT du
-  // 12/12 : l'UUID de la config, celui de Pro, était refusé par COUNTRY_NOT_OPEN). Aucun repli sur la config.
-  const countryId = await resolveCountryId(countryCode);
-  const { error } = await supabase.from('users').insert({
-    id: userId,
-    email: `${digits}@phone.visiodoc.local`,
-    ...profile,
-    role: 'patient',
-    phone: `+${digits}`,
-    is_active: true,
-    public_id: generatePatientPublicId(),
-    country_id: countryId,
-    preferred_currency: COUNTRIES[countryCode]?.currency.code ?? 'CDF',
-  });
-  return error ?? null;
 }
 
 /** Villes et communes inconnues : enregistrées par RPC, sans jamais bloquer l'inscription. */
