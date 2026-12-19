@@ -1035,4 +1035,12 @@ export const ln: Record<string, string> = {
   "Le patient, le praticien et la consultation d'une ordonnance ne peuvent pas être modifiés.": "Mobeli, monganga mpe consultation ya mokanda ekoki kobongwana te.",
   "Cette ordonnance n'est plus un brouillon. Rechargez la page.": "Mokanda oyo ezali lisusu brouillon te. Fungola lisusu lokasa.",
   "ou": "to",
+  "Type de compte invalide. Réessaie.": "Lolenge ya konti ezali malamu te. Meka lisusu.",
+  "Aucun numéro ni e-mail sur ce compte. Reconnecte-toi.": "Nimero ya telefone to e-mail ezali te na konti oyo. Kota lisusu.",
+  "Identité incomplète : renseigne prénom, nom, genre, date de naissance et ville.": "Bomoto ekokisami te: tia kombo ya liboso, kombo ya libota, mobali to mwasi, mokolo ya mbotama mpe engumba.",
+  "Numéro de licence invalide (3 à 40 caractères : lettres, chiffres, tiret, barre oblique).": "Nimero ya licence ezali malamu te (bilembo 3 tii 40: mikanda, mitango, kitini, mokonzi).",
+  "Cette adresse e-mail est déjà utilisée par un autre compte.": "E-mail oyo esili kosalelama na konti mosusu.",
+  "Ce numéro appartient à l'autre type de compte. Utilise l'autre entrée.": "Nimero oyo ezali ya lolenge mosusu ya konti. Salela ekuke mosusu.",
+  "Choisis ta spécialisation.": "Pona spesialite na yo.",
+  "Ta session a expiré. Reconnecte-toi.": "Eleko na yo esili. Kota lisusu.",
 };

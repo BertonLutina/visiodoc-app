@@ -1035,4 +1035,12 @@ export const en: Record<string, string> = {
   "Le patient, le praticien et la consultation d'une ordonnance ne peuvent pas être modifiés.": "The patient, provider and consultation of a prescription cannot be changed.",
   "Cette ordonnance n'est plus un brouillon. Rechargez la page.": "This prescription is no longer a draft. Reload the page.",
   "ou": "or",
+  "Type de compte invalide. Réessaie.": "Invalid account type. Try again.",
+  "Aucun numéro ni e-mail sur ce compte. Reconnecte-toi.": "No phone number or e-mail on this account. Sign in again.",
+  "Identité incomplète : renseigne prénom, nom, genre, date de naissance et ville.": "Incomplete identity: enter first name, last name, gender, date of birth and city.",
+  "Numéro de licence invalide (3 à 40 caractères : lettres, chiffres, tiret, barre oblique).": "Invalid license number (3 to 40 characters: letters, digits, hyphen, slash).",
+  "Cette adresse e-mail est déjà utilisée par un autre compte.": "This e-mail address is already used by another account.",
+  "Ce numéro appartient à l'autre type de compte. Utilise l'autre entrée.": "This number belongs to the other account type. Use the other entrance.",
+  "Choisis ta spécialisation.": "Choose your specialty.",
+  "Ta session a expiré. Reconnecte-toi.": "Your session has expired. Sign in again.",
 };

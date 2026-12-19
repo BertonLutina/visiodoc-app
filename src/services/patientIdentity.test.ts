@@ -17,6 +17,8 @@ const mockFrom = jest.fn();
 const mockInsert = jest.fn();
 const mockGetUser = jest.fn();
 const mockCountryMaybeSingle = jest.fn();
+const mockProvision = jest.fn();
+jest.mock('@/services/provisionUser', () => ({ provisionUser: (...a: unknown[]) => mockProvision(...a) }));
 jest.mock('@/lib/supabase', () => ({
   supabaseConfigured: true,
   supabase: {
@@ -39,7 +41,7 @@ const input: PhoneIdentityInput = {
 beforeEach(() => {
   setCurrentLangCode('fr');
   resetActiveCountriesCache();
-  [mockUpdate, mockEq, mockSelect, mockUpsert, mockRpc, mockFrom, mockInsert, mockGetUser, mockCountryMaybeSingle].forEach((m) =>
+  [mockUpdate, mockEq, mockSelect, mockUpsert, mockRpc, mockFrom, mockInsert, mockGetUser, mockCountryMaybeSingle, mockProvision].forEach((m) =>
     m.mockReset(),
   );
   mockCountryMaybeSingle.mockResolvedValue({ data: { id: 'uat-country-cd' }, error: null });
@@ -49,6 +51,7 @@ beforeEach(() => {
   mockUpsert.mockResolvedValue({ error: null });
   mockRpc.mockResolvedValue({ data: null, error: null });
   mockInsert.mockResolvedValue({ error: null });
+  mockProvision.mockResolvedValue({ userId: 'user-1', publicId: 'pat_x', alreadyProvisioned: false, specialtyWarning: false });
   mockGetUser.mockResolvedValue({ data: { user: { phone: '243812345678' } }, error: null });
   mockFrom.mockImplementation((table: string) =>
     table === 'users'
@@ -215,82 +218,57 @@ describe('completePhoneIdentity : pays non ouvert (COUNTRY_NOT_OPEN, 23514)', ()
   });
 });
 
-describe('completePhoneIdentity : repli par insert si la ligne users manque', () => {
+describe('completePhoneIdentity : ligne users absente, creation par la fonction serveur provision-user', () => {
   const minor = () => `${new Date().getFullYear() - 5}-01-01`;
   const none = { data: [], error: null };
 
-  it('A: ligne absente, insert avec les champs exacts, succes', async () => {
-    mockSelect.mockResolvedValueOnce(none);
-    await completePhoneIdentity('user-1', { ...input, postNom: ' Mbala ' });
-    expect(mockInsert).toHaveBeenCalledTimes(1);
-    const row = mockInsert.mock.calls[0][0];
-    expect(row).toMatchObject({
-      id: 'user-1',
-      email: '243812345678@phone.visiodoc.local',
-      first_name: 'Fatou',
-      last_name: 'Kalala',
-      post_nom: 'Mbala',
-      gender: 'female',
-      role: 'patient',
-      phone: '+243812345678',
-      is_active: true,
-      country_id: 'uat-country-cd',
-      preferred_currency: 'CDF',
-    });
-    expect(row.public_id).toMatch(/^pat_[a-z0-9]{10}$/);
-    expect(typeof row.identity_completed_at).toBe('string');
-    expect(Object.keys(row)).not.toContain('doctor_status');
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
-  });
-
-  it("A2: country_id lu en base par son code (UUID different entre UAT et Pro), jamais la config: omis si illisible", async () => {
-    mockSelect.mockResolvedValueOnce(none);
-    mockCountryMaybeSingle.mockResolvedValue({ data: null, error: { message: 'down' } });
-    await completePhoneIdentity('user-1', input);
-    expect(mockInsert.mock.calls[0][0].country_id).toBeUndefined();
-    expect(JSON.stringify(mockInsert.mock.calls[0][0])).not.toContain('5845fc2a');
-  });
-
-  it('B: ligne presente, update seul, aucun insert', async () => {
-    await completePhoneIdentity('user-1', input);
-    expect(mockInsert).not.toHaveBeenCalled();
-    expect(mockGetUser).not.toHaveBeenCalled();
-  });
-
-  it('C: insert 23505, update rejoue une fois puis succes ; deuxieme echec = erreur', async () => {
+  it('A: ligne absente, appel provision-user (role patient, champs identite), jamais d insert direct', async () => {
     mockSelect.mockResolvedValueOnce(none).mockResolvedValueOnce({ data: [{ id: 'user-1' }], error: null });
-    mockInsert.mockResolvedValueOnce({ error: { code: '23505', message: 'dup' } });
-    await expect(completePhoneIdentity('user-1', input)).resolves.toBeUndefined();
+    await completePhoneIdentity('user-1', { ...input, postNom: ' Mbala ' });
+    expect(mockProvision).toHaveBeenCalledTimes(1);
+    expect(mockProvision).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'patient', countryId: 'uat-country-cd', firstName: ' Fatou ', lastName: 'Kalala', gender: 'female' }),
+    );
+    expect(mockInsert).not.toHaveBeenCalled();
     expect(mockUpdate).toHaveBeenCalledTimes(2);
     expect(mockUpsert).toHaveBeenCalledTimes(1);
+  });
 
-    mockUpdate.mockClear();
-    mockUpsert.mockClear();
+  it('A2: country_id lu en base par son code, null si illisible', async () => {
+    mockSelect.mockResolvedValueOnce(none).mockResolvedValueOnce({ data: [{ id: 'user-1' }], error: null });
+    mockCountryMaybeSingle.mockResolvedValue({ data: null, error: { message: 'down' } });
+    await completePhoneIdentity('user-1', input);
+    expect(mockProvision.mock.calls[0][0].countryId).toBeFalsy();
+  });
+
+  it('B: ligne presente, update seul, provision-user non appelee', async () => {
+    await completePhoneIdentity('user-1', input);
+    expect(mockProvision).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('C: provision-user reussit mais la ligne reste introuvable = erreur, pas de upsert patients', async () => {
     mockSelect.mockResolvedValueOnce(none).mockResolvedValueOnce(none);
-    mockInsert.mockResolvedValueOnce({ error: { code: '23505', message: 'dup' } });
     await expect(completePhoneIdentity('user-1', input)).rejects.toThrow(
       "Ton profil n'a pas pu être enregistré. Réessaie dans un instant.",
     );
-    expect(mockUpdate).toHaveBeenCalledTimes(2);
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
-  it('D: mineur bloque avant toute ecriture (update et insert)', async () => {
+  it('D: mineur bloque avant toute ecriture', async () => {
     mockSelect.mockResolvedValue(none);
     await expect(completePhoneIdentity('user-1', { ...input, dateOfBirth: minor() })).rejects.toThrow(
       'Vous devez avoir au moins 18 ans révolus pour vous inscrire.',
     );
     expect(mockUpdate).not.toHaveBeenCalled();
-    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockProvision).not.toHaveBeenCalled();
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
-  it('E: autre erreur d insert = erreur existante, pas de upsert patients', async () => {
+  it('E: erreur de provision-user (ex. PHONE_TAKEN) remontee telle quelle, pas de upsert patients', async () => {
     mockSelect.mockResolvedValueOnce(none);
-    mockInsert.mockResolvedValueOnce({ error: { code: '42501', message: 'rls' } });
-    await expect(completePhoneIdentity('user-1', input)).rejects.toThrow(
-      "Ton profil n'a pas pu être enregistré. Réessaie dans un instant.",
-    );
+    mockProvision.mockRejectedValueOnce(new Error('Ce numéro de téléphone est déjà utilisé par un autre compte.'));
+    await expect(completePhoneIdentity('user-1', input)).rejects.toThrow('déjà utilisé');
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     expect(mockUpsert).not.toHaveBeenCalled();
   });

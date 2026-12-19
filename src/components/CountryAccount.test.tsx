@@ -30,6 +30,8 @@ const mockInsert = jest.fn();
 const mockUpdateEq = jest.fn();
 const mockUpsert = jest.fn();
 const mockCountryRow = jest.fn();
+const mockProvision = jest.fn(async (..._a: unknown[]) => ({ userId: 'user-1', publicId: 'pat_x', alreadyProvisioned: false, specialtyWarning: false }));
+jest.mock('@/services/provisionUser', () => ({ provisionUser: (...a: unknown[]) => mockProvision(...a) }));
 jest.mock('@/lib/supabase', () => ({
   supabaseConfigured: true,
   supabase: {
@@ -125,17 +127,21 @@ describe('C: aucun pays', () => {
 
 describe('D: patient par téléphone, pays choisi, pas de CD en dur', () => {
   it('users insert gets the DB id of the chosen country; patients row derives its country from it', async () => {
-    mockUpdateEq.mockReturnValue({ select: async () => ({ data: [], error: null }) });
+    mockUpdateEq
+      .mockReturnValueOnce({ select: async () => ({ data: [], error: null }) })
+      .mockReturnValueOnce({ select: async () => ({ data: [{ id: 'user-1' }], error: null }) });
     await completePhoneIdentity('user-1', { ...identity, countryCode: 'NE' });
     expect(mockCountryRow).toHaveBeenCalledWith('NE');
-    expect(mockInsert.mock.calls[0][0].country_id).toBe('uat-id-of-chosen-country');
-    expect(JSON.stringify(mockInsert.mock.calls[0][0])).not.toMatch(/5845fc2a|602311ca/);
+    expect(mockInsert).not.toHaveBeenCalled();
+    expect(mockProvision.mock.calls[0][0]).toMatchObject({ role: 'patient', countryId: 'uat-id-of-chosen-country' });
+    expect(JSON.stringify(mockProvision.mock.calls[0][0])).not.toMatch(/5845fc2a|602311ca/);
     expect(mockUpsert.mock.calls[0][0].country).toBe('NE');
   });
 
   it('RDC keeps the DB value patients.country = RDC, via an explicit map', async () => {
     expect(patientsCountryValue('CD')).toBe('RDC');
     expect(buildPatientsRow('u', { ...identity, countryCode: 'CD' }).country).toBe('RDC');
+    mockUpdateEq.mockReturnValue({ select: async () => ({ data: [{ id: 'user-1' }], error: null }) });
     await completePhoneIdentity('user-1', { ...identity, countryCode: 'CD' });
     expect(mockCountryRow).toHaveBeenCalledWith('CD');
   });
