@@ -15,7 +15,7 @@ export type ToneColors = {
   /** Halo du fond, en haut à droite puis en haut à gauche. */
   glow: string;
   glow2: string;
-  /** Fond de l'écran. */
+  /** Fond de l'écran : presque blanc, la couleur ne se voit que dans les coins du haut. */
   base: string;
 };
 
@@ -27,7 +27,7 @@ export const tones: Record<Tone, ToneColors> = {
     outline: '#B3D2CA',
     glow: '#A9E2CF',
     glow2: '#DDE3FA',
-    base: '#F5FAF8',
+    base: '#FCFEFD',
   },
   provider: {
     main: '#D9500A',
@@ -36,15 +36,15 @@ export const tones: Record<Tone, ToneColors> = {
     outline: '#F3C8AE',
     glow: '#FFD3B2',
     glow2: '#E1F5EE',
-    base: '#FCF9F6',
+    base: '#FFFDFB',
   },
 };
 
 export const toneForRole = (role?: string | null): Tone => (role === 'provider' ? 'provider' : 'patient');
 
-/** Ombres douces (New Architecture : `boxShadow` est rendu pareil sur iOS, Android et web). */
+/** Ombres douces, avec un filet très fin : sans lui, les cartes blanches se perdent sur le fond presque blanc (New Architecture : `boxShadow` est rendu pareil sur iOS, Android et web). */
 export const shadows = {
-  card: { boxShadow: '0px 10px 26px -16px rgba(12, 60, 48, 0.30)' },
+  card: { boxShadow: '0px 0px 0px 1px rgba(12, 60, 48, 0.07), 0px 10px 26px -16px rgba(12, 60, 48, 0.30)' },
   float: { boxShadow: '0px 12px 30px -12px rgba(12, 60, 48, 0.38)' },
-  soft: { boxShadow: '0px 6px 16px -10px rgba(12, 60, 48, 0.30)' },
+  soft: { boxShadow: '0px 0px 0px 1px rgba(12, 60, 48, 0.07), 0px 6px 16px -10px rgba(12, 60, 48, 0.30)' },
 } as const;

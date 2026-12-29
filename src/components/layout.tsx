@@ -42,22 +42,17 @@ export function Halo() {
       <Svg width="100%" height="100%">
         <Defs>
           <RadialGradient id={`${id}a`} cx="100%" cy="0%" r="100%">
-            <Stop offset="0" stopColor={c.glow} stopOpacity={0.95} />
+            <Stop offset="0" stopColor={c.glow} stopOpacity={0.7} />
             <Stop offset="1" stopColor={c.glow} stopOpacity={0} />
           </RadialGradient>
           <RadialGradient id={`${id}b`} cx="0%" cy="0%" r="100%">
-            <Stop offset="0" stopColor={c.glow2} stopOpacity={1} />
+            <Stop offset="0" stopColor={c.glow2} stopOpacity={0.6} />
             <Stop offset="1" stopColor={c.glow2} stopOpacity={0} />
-          </RadialGradient>
-          <RadialGradient id={`${id}c`} cx="0%" cy="100%" r="100%">
-            <Stop offset="0" stopColor={c.glow} stopOpacity={0.36} />
-            <Stop offset="1" stopColor={c.glow} stopOpacity={0} />
           </RadialGradient>
         </Defs>
         {/* Un rectangle par lueur : l'ovale suit sa taille, identique sur iOS, Android et web. */}
-        <Rect x="0" y="65%" width="92%" height="35%" fill={`url(#${id}c)`} />
-        <Rect x="0" y="0" width="80%" height="37%" fill={`url(#${id}b)`} />
-        <Rect x="12%" y="0" width="88%" height="38%" fill={`url(#${id}a)`} />
+        <Rect x="0" y="0" width="50%" height="20%" fill={`url(#${id}b)`} />
+        <Rect x="40%" y="0" width="60%" height="24%" fill={`url(#${id}a)`} />
       </Svg>
     </View>
   );
