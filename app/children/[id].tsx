@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { Button, Card, Field, SectionTitle } from '@/components/ui';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { colors } from '@/theme/colors';
+import { Alert, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { AlertTriangle, HeartPulse, Pill } from 'lucide-react-native';
+import { Avatar, Badge, Button, ErrorNote, Field, FieldLabel } from '@/components/ui';
+import { Chips, Panel, Screen, SectionHeader, TopBar } from '@/components/layout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import {
@@ -89,73 +87,55 @@ export default function ChildDetail() {
   const age = child ? calculateChildAge(child.dateOfBirth) : null;
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{child ? child.firstName : t('Enfant')}</Text>
-      </View>
-
-      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        {childReq.error ? (
-          <Text className="font-sans text-sm text-muted text-center mb-4">{t('Erreur de chargement. Réessayez.')}</Text>
-        ) : null}
-        {child ? (
-          <Text className="font-sans text-sm text-muted mb-2">
-            {child.firstName} {child.lastName} · {age !== null ? `${age} ${t('ans')}` : t('Âge inconnu')}
-          </Text>
-        ) : null}
-
-        <SectionTitle>{t('Profil santé')}</SectionTitle>
-        <Field label={t('Allergies')} value={allergies} onChangeText={setAllergies} multiline maxLength={1000} />
-        <Field label={t('Maladies chroniques')} value={chronic} onChangeText={setChronic} multiline maxLength={1000} />
-        <Field label={t('Traitements en cours')} value={meds} onChangeText={setMeds} multiline maxLength={1000} />
-        <Text className="text-sm font-sans-semibold text-ink mb-2">{t('Groupe sanguin')}</Text>
-        <View className="flex-row flex-wrap mb-4">
-          {CHILD_BLOOD_TYPES.map((b) => {
-            const on = blood === b;
-            return (
-              <Pressable
-                key={b}
-                onPress={() => setBlood(on ? '' : b)}
-                className={`px-4 py-2 rounded-full mr-2 mb-2 ${on ? 'bg-primary' : 'bg-surface border border-line'}`}
-              >
-                <Text className={`text-sm font-sans-semibold ${on ? 'text-white' : 'text-muted'}`}>{b}</Text>
-              </Pressable>
-            );
-          })}
+    <Screen form header={<TopBar title={child ? child.firstName : t('Enfant')} />}>
+      {childReq.error ? <ErrorNote className="mb-4">{t('Erreur de chargement. Réessayez.')}</ErrorNote> : null}
+      {child ? (
+        <View className="flex-row items-center mt-1">
+          <Avatar initials={`${child.firstName.charAt(0)}${child.lastName.charAt(0)}`.toUpperCase() || '?'} size={76} />
+          <View className="flex-1 ml-4">
+            <Text className="font-sans-extrabold text-ink" style={{ fontSize: 21 }}>{child.firstName} {child.lastName}</Text>
+            <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 14.5 }}>{age !== null ? `${age} ${t('ans')}` : t('Âge inconnu')}</Text>
+          </View>
         </View>
-        {message ? <Text className="font-sans text-sm text-ink mb-3">{message}</Text> : null}
-        <Button label={t('Enregistrer')} onPress={saveProfile} loading={saving} disabled={saving || !child} />
+      ) : null}
 
-        <SectionTitle className="mt-6">{t('Médecins ayant accès au dossier')}</SectionTitle>
-        {accessReq.error ? (
-          <Text className="font-sans text-sm text-muted mb-3">{t('Erreur de chargement. Réessayez.')}</Text>
-        ) : null}
-        {!accessReq.loading && !accessReq.error && (accessReq.data ?? []).length === 0 ? (
+      <SectionHeader title={t('Profil santé')} />
+      <Field label={t('Allergies')} icon={AlertTriangle} value={allergies} onChangeText={setAllergies} multiline maxLength={1000} style={{ minHeight: 60 }} />
+      <Field label={t('Maladies chroniques')} icon={HeartPulse} value={chronic} onChangeText={setChronic} multiline maxLength={1000} style={{ minHeight: 60 }} />
+      <Field label={t('Traitements en cours')} icon={Pill} value={meds} onChangeText={setMeds} multiline maxLength={1000} style={{ minHeight: 60 }} />
+      <FieldLabel>{t('Groupe sanguin')}</FieldLabel>
+      <Chips wrap items={CHILD_BLOOD_TYPES.map((b) => ({ key: b as string, label: b }))} value={blood} onChange={(b) => setBlood(blood === b ? '' : b)} className="mb-5" />
+      {message ? <Text className="font-sans-semibold text-sm text-ink mb-3">{message}</Text> : null}
+      <Button label={t('Enregistrer')} onPress={saveProfile} loading={saving} disabled={saving || !child} />
+
+      <SectionHeader title={t('Médecins ayant accès au dossier')} className="mt-8 mb-3" />
+      {accessReq.error ? <ErrorNote>{t('Erreur de chargement. Réessayez.')}</ErrorNote> : null}
+      {!accessReq.loading && !accessReq.error && (accessReq.data ?? []).length === 0 ? (
+        <Panel>
           <Text className="font-sans text-sm text-muted">{t("Aucun médecin n'a encore consulté cet enfant.")}</Text>
-        ) : null}
-        {(accessReq.data ?? []).map((d) => (
-          <Card key={d.doctorId} className="mb-3">
-            <Text className="font-sans-bold text-ink">
-              Dr. {d.firstName} {d.lastName}
-            </Text>
-            {d.specialization ? <Text className="font-sans text-xs text-muted mt-0.5">{d.specialization}</Text> : null}
-            <Text className="font-sans text-xs text-muted mt-0.5">
-              {d.revoked ? t('Accès retiré') : t('Accès actif')}
-            </Text>
-            <Button
-              label={d.revoked ? t("Rétablir l'accès") : t("Retirer l'accès")}
-              variant="outline"
-              className="mt-3"
-              disabled={busyDoctor === d.doctorId}
-              loading={busyDoctor === d.doctorId}
-              onPress={() => (d.revoked ? void changeAccess(d.doctorId, false) : confirmRevoke(d.doctorId))}
-            />
-          </Card>
-        ))}
-      </KeyboardForm>
-    </SafeAreaView>
+        </Panel>
+      ) : null}
+      {(accessReq.data ?? []).map((d) => (
+        <Panel key={d.doctorId} className="mb-3">
+          <View className="flex-row items-center">
+            <Avatar initials={`${d.firstName.charAt(0)}${d.lastName.charAt(0)}`.toUpperCase()} />
+            <View className="flex-1 mx-3">
+              <Text className="font-sans-bold text-ink" style={{ fontSize: 16 }}>Dr. {d.firstName} {d.lastName}</Text>
+              {d.specialization ? <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13 }}>{d.specialization}</Text> : null}
+            </View>
+            <Badge label={d.revoked ? t('Accès retiré') : t('Accès actif')} tone={d.revoked ? 'slate' : 'green'} />
+          </View>
+          <Button
+            label={d.revoked ? t("Rétablir l'accès") : t("Retirer l'accès")}
+            variant="outline"
+            small
+            className="mt-3.5"
+            disabled={busyDoctor === d.doctorId}
+            loading={busyDoctor === d.doctorId}
+            onPress={() => (d.revoked ? void changeAccess(d.doctorId, false) : confirmRevoke(d.doctorId))}
+          />
+        </Panel>
+      ))}
+    </Screen>
   );
 }

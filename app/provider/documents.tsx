@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as WebBrowser from 'expo-web-browser';
-import { CheckCircle2, ChevronLeft, CircleDashed, XCircle } from 'lucide-react-native';
-import { Button } from '@/components/ui';
+import { Camera, Check, Eye, FileText, MessageCircle, Upload } from 'lucide-react-native';
+import { Badge, Button, ErrorNote } from '@/components/ui';
+import { IconTile, Panel, Ring, Screen, TopBar } from '@/components/layout';
 import { colors } from '@/theme/colors';
 import { appLocale, useT } from '@/i18n';
 import { useAuth } from '@/contexts/AuthContext';
@@ -34,34 +33,11 @@ const HINTS: Partial<Record<DocumentType, string>> = {
   identity: 'Une au choix : passeport, carte nationale d’identité (recto et verso), permis de conduire ou carte d’électeur RDC.',
 };
 
-function StatusPill({ doc }: { doc: OnboardingDocument }) {
+function StatusBadge({ doc }: { doc: OnboardingDocument }) {
   const t = useT();
-  if (doc.status === 'received') {
-    const date = doc.receivedAt ? new Date(doc.receivedAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    return (
-      <View className="flex-row items-center">
-        <CheckCircle2 color={colors.primary} size={16} />
-        <Text className="font-sans-semibold text-sm text-primary ml-1.5">{date ? t('Reçu le {date}', { date }) : t('Reçu')}</Text>
-      </View>
-    );
-  }
-  if (doc.status === 'refused') {
-    return (
-      <View>
-        <View className="flex-row items-center">
-          <XCircle color={colors.danger} size={16} />
-          <Text className="font-sans-semibold text-sm text-danger ml-1.5">{t('Refusé')}</Text>
-        </View>
-        {doc.refusalReason ? <Text className="font-sans text-sm text-danger mt-1">{doc.refusalReason}</Text> : null}
-      </View>
-    );
-  }
-  return (
-    <View className="flex-row items-center">
-      <CircleDashed color={colors.muted} size={16} />
-      <Text className="font-sans-semibold text-sm text-muted ml-1.5">{t('Manquant')}</Text>
-    </View>
-  );
+  if (doc.status === 'received') return <Badge label={t('Reçu')} />;
+  if (doc.status === 'refused') return <Badge label={t('Refusé')} tone="red" />;
+  return <Badge label={t('Manquant')} tone="amber" />;
 }
 
 export default function ProviderDocuments() {
@@ -122,74 +98,75 @@ export default function ProviderDocuments() {
   };
 
   const docs = data ?? [];
+  const count = receivedCount(docs);
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-3">
-        <Pressable onPress={() => router.back()} hitSlop={10} className="mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-serif-bold text-2xl text-ink">{t('Mon dossier')}</Text>
-      </View>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        <Text className="font-sans text-base text-muted mb-1">
-          {t('Pour valider ton compte, nous avons besoin de ces documents.')}
-        </Text>
-        {data ? (
-          <Text className="font-sans-bold text-ink mb-4" accessibilityLiveRegion="polite">
-            {t('{count} sur 3 reçu', { count: receivedCount(docs) })}
-          </Text>
-        ) : null}
+    <Screen tone="provider" header={<TopBar title={t('Mon dossier')} />}>
+      <Panel className="mb-3 flex-row items-center">
+        <Ring value={data ? (count / 3) * 100 : 0} size={92}>
+          <Text className="font-sans-extrabold text-ink" style={{ fontSize: 18 }}>{data ? `${count} / 3` : '—'}</Text>
+        </Ring>
+        <View className="flex-1 ml-4">
+          {data ? (
+            <Text className="font-sans-extrabold text-ink" style={{ fontSize: 17 }} accessibilityLiveRegion="polite">{t('{count} sur 3 reçu', { count })}</Text>
+          ) : null}
+          <Text className="font-sans text-muted mt-1" style={{ fontSize: 14, lineHeight: 20 }}>{t('Pour valider ton compte, nous avons besoin de ces documents.')}</Text>
+        </View>
+      </Panel>
 
-        {loading && !data ? <ActivityIndicator color={colors.primary} className="my-6" /> : null}
-        {error && !data ? (
-          <View className="my-4">
-            <Text className="font-sans text-danger mb-3">{t('Impossible de charger tes documents. Réessaie.')}</Text>
-            <Button label={t('Réessayer')} variant="outline" onPress={reload} />
-          </View>
-        ) : null}
+      {loading && !data ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 24 }} /> : null}
+      {error && !data ? (
+        <View className="my-3">
+          <ErrorNote>{t('Impossible de charger tes documents. Réessaie.')}</ErrorNote>
+          <Button label={t('Réessayer')} variant="outline" onPress={reload} />
+        </View>
+      ) : null}
 
-        {docs.map((doc) => (
-          <View key={doc.documentType} className="bg-surface rounded-3xl border border-line p-4 mb-3">
-            <Text className="font-sans-bold text-ink text-base mb-1">{t(LABELS[doc.documentType])}</Text>
-            {HINTS[doc.documentType] ? <Text className="font-sans text-xs text-muted mb-2">{t(HINTS[doc.documentType]!)}</Text> : null}
-            <StatusPill doc={doc} />
-            {errors[doc.documentType] ? (
-              <Text className="font-sans-semibold text-sm text-danger mt-2" accessibilityRole="alert">{errors[doc.documentType]}</Text>
-            ) : null}
-            {busy === doc.documentType ? (
-              <ActivityIndicator color={colors.primary} className="mt-3" />
-            ) : (
-              <View className="mt-3">
-                <View className="flex-row">
-                  <Button label={t('Prendre une photo')} variant="outline" onPress={() => takePhoto(doc.documentType)} className="flex-1 mr-2" />
-                  <Button label={t('Choisir un fichier')} variant="outline" onPress={() => pickFile(doc.documentType)} className="flex-1 ml-2" />
-                </View>
-                {doc.status === 'received' ? (
-                  <Pressable onPress={() => view(doc.documentType)} className="mt-3">
-                    <Text className="font-sans-semibold text-sm text-primary underline">{t('Voir le document envoyé')}</Text>
-                  </Pressable>
-                ) : null}
+      {docs.map((doc) => {
+        const received = doc.status === 'received';
+        const date = received && doc.receivedAt ? new Date(doc.receivedAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+        return (
+          <Panel key={doc.documentType} className="mb-3">
+            <View className="flex-row items-center">
+              <IconTile icon={received ? Check : FileText} color={received ? colors.primary : undefined} bg={received ? '#E1F5EE' : undefined} danger={doc.status === 'refused'} />
+              <View className="flex-1 mx-3">
+                <Text className="font-sans-extrabold text-ink" style={{ fontSize: 15.5, lineHeight: 20 }}>{t(LABELS[doc.documentType])}</Text>
+                {date ? <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13 }}>{t('Reçu le {date}', { date })}</Text> : null}
               </View>
+              <View><StatusBadge doc={doc} /></View>
+            </View>
+            {HINTS[doc.documentType] ? <Text className="font-sans text-muted mt-3" style={{ fontSize: 13, lineHeight: 19 }}>{t(HINTS[doc.documentType]!)}</Text> : null}
+            {doc.status === 'refused' && doc.refusalReason ? <Text className="font-sans-semibold text-sm text-danger mt-2">{doc.refusalReason}</Text> : null}
+            {errors[doc.documentType] ? <ErrorNote className="mt-3">{errors[doc.documentType]}</ErrorNote> : null}
+            {busy === doc.documentType ? (
+              <ActivityIndicator color={colors.accent} className="mt-4" />
+            ) : (
+              <>
+                <View className="mt-3.5" style={{ gap: 9 }}>
+                  <Button small icon={Camera} label={t('Prendre une photo')} variant={received ? 'outline' : 'primary'} onPress={() => takePhoto(doc.documentType)} />
+                  <Button small icon={Upload} label={t('Choisir un fichier')} variant="outline" onPress={() => pickFile(doc.documentType)} />
+                </View>
+                {received ? <Button small variant="ghost" icon={Eye} label={t('Voir le document envoyé')} onPress={() => view(doc.documentType)} className="mt-1" /> : null}
+              </>
             )}
-          </View>
-        ))}
+          </Panel>
+        );
+      })}
 
-        <Text className="font-sans text-xs text-muted mt-2">{t('PDF, JPEG ou PNG, 5 Mo maximum. Les photos ne sont pas enregistrées dans ta galerie.')}</Text>
+      <Text className="font-sans text-muted mt-1 mb-4" style={{ fontSize: 13, lineHeight: 19 }}>{t('PDF, JPEG ou PNG, 5 Mo maximum. Les photos ne sont pas enregistrées dans ta galerie.')}</Text>
 
-        <Pressable onPress={askWhatsapp} className="mt-5">
-          <Text className="font-sans-semibold text-sm text-primary underline">{t('Recevoir la liste sur WhatsApp')}</Text>
-        </Pressable>
-        {whatsapp ? <Text className="font-sans text-sm text-muted mt-2" accessibilityLiveRegion="polite">{whatsapp}</Text> : null}
+      <Button label={t('Recevoir la liste sur WhatsApp')} variant="outline" icon={MessageCircle} onPress={askWhatsapp} />
+      {whatsapp ? <Text className="font-sans-semibold text-sm text-ink text-center mt-3" accessibilityLiveRegion="polite">{whatsapp}</Text> : null}
 
-        <Pressable
-          onPress={() => Linking.openURL(`mailto:${VALIDATION_EMAIL}?subject=${encodeURIComponent(`Documents de ${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim())}`)}
-          className="mt-4"
-        >
-          <Text className="font-sans text-sm text-muted">
-            {t('Une question ? Écris-nous à')} <Text className="text-primary underline">{VALIDATION_EMAIL}</Text>
-          </Text>
-        </Pressable>
-      </ScrollView>
-    </SafeAreaView>
+      <Pressable
+        onPress={() => Linking.openURL(`mailto:${VALIDATION_EMAIL}?subject=${encodeURIComponent(`Documents de ${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim())}`)}
+        accessibilityRole="link"
+        className="mt-3 items-center justify-center"
+        style={{ minHeight: 48 }}
+      >
+        <Text className="font-sans text-sm text-muted text-center">
+          {t('Une question ? Écris-nous à')} <Text className="font-sans-bold text-accent">{VALIDATION_EMAIL}</Text>
+        </Text>
+      </Pressable>
+    </Screen>
   );
 }

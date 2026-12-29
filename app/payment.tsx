@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { ChevronLeft } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { toneForRole } from '@/theme/tones';
+import { Screen, TopBar } from '@/components/layout';
+import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/i18n';
 import {
   buildInlineCheckoutHtml,
@@ -23,6 +24,7 @@ import type { WidgetMessage } from '@/utils/paymentForm';
  */
 export default function PaymentScreen() {
   const t = useT();
+  const { user } = useAuth();
   const { txnRef } = useLocalSearchParams<{ txnRef?: string }>();
   // La demande est lue une seule fois : elle est consommée dès que le widget a répondu.
   const pending = useMemo(() => getPendingPaymentWidget(txnRef), [txnRef]);
@@ -67,14 +69,13 @@ export default function PaymentScreen() {
   }, [txnRef]);
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => finish({ kind: 'dismissed', reason: 'user_left' })} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Paiement')}</Text>
-      </View>
+    <Screen
+      tone={toneForRole(user?.role)}
+      scroll={false}
+      header={<TopBar title={t('Paiement')} onBack={() => finish({ kind: 'dismissed', reason: 'user_left' })} />}
+    >
       {html && pending ? (
+        <View style={{ flex: 1, overflow: 'hidden', borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: colors.white }}>
         <WebView
           // https (toute page de banque / 3-DS / mobile money), about:blank et le schéma du deep link de retour.
           originWhitelist={widgetOriginWhitelist(pending.config.redirectUrl)}
@@ -100,11 +101,12 @@ export default function PaymentScreen() {
             return isAllowedWidgetUrl(req.url, req.isTopFrame !== false);
           }}
         />
+        </View>
       ) : (
         <View className="flex-1 items-center justify-center px-6">
           <Text className="font-sans text-muted text-center">{t('Paiement indisponible.')}</Text>
         </View>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }

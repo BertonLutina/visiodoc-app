@@ -141,7 +141,7 @@ export function AvatarPicker({
       <Modal visible={sheetOpen} transparent animationType="fade" onRequestClose={() => setSheetOpen(false)}>
         <Pressable className="flex-1 justify-end" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={() => setSheetOpen(false)}>
           <View className="bg-surface rounded-t-3xl pb-6">
-            <Text className="font-serif-bold text-xl text-ink px-5 pt-5 pb-2">{t('Photo de profil')}</Text>
+            <Text className="font-sans-extrabold text-xl text-ink px-5 pt-5 pb-2">{t('Photo de profil')}</Text>
             <Row icon={Camera} label={t('Prendre une photo')} onPress={fromCamera} />
             <Row icon={ImageIcon} label={t('Choisir dans la galerie')} onPress={fromLibrary} />
             {hasPhoto ? <Row icon={Trash2} label={t('Supprimer la photo')} onPress={remove} danger /> : null}

@@ -5,9 +5,10 @@ import { Text } from 'react-native';
 const mockGetPatients = jest.fn();
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: any) => children }));
-jest.mock('lucide-react-native', () => ({ Search: () => null }));
-jest.mock('@/components/ui', () => ({ Avatar: () => null, Card: ({ children }: any) => children }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }: any) => children,
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 jest.mock('@/i18n', () => ({ useT: () => (s: string) => s }));
 jest.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'prov-1' } }) }));
 jest.mock('@/services/providerApi', () => ({ getPatients: (...a: any[]) => mockGetPatients(...a) }));

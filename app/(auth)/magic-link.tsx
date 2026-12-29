@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, MailCheck } from 'lucide-react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Field, ScreenTitle } from '@/components/ui';
+import { Mail, MailCheck } from 'lucide-react-native';
+import { Button, ErrorNote, Field } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { BigTitle, Ring, Screen, TopBar } from '@/components/layout';
 import { magicLinkCooldownRemaining, magicLinkErrorMessage } from '@/services/magicLink';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/i18n';
@@ -52,34 +51,27 @@ export default function MagicLinkLogin() {
   const tint = colors.primary;
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable
-          onPress={() => (step === 'sent' ? setStep('email') : router.back())}
-          className="p-1 mr-2"
-        >
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Connexion sans mot de passe')}</Text>
+    <Screen
+      form
+      header={<TopBar title={t('Connexion sans mot de passe')} onBack={() => (step === 'sent' ? setStep('email') : router.back())} />}
+    >
+      <View className="items-center mt-6 mb-7">
+        <Ring value={step === 'sent' ? 100 : 72} size={150} stroke={10}>
+          {step === 'sent' ? <MailCheck color={tint} size={50} /> : <Mail color={tint} size={50} />}
+        </Ring>
       </View>
-
-      <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 24 }}>
-        <View className="items-center mb-8">
-          <View className="w-14 h-14 rounded-3xl items-center justify-center mb-4 bg-primary-50">
-            <MailCheck color={tint} size={28} />
-          </View>
-          <ScreenTitle center>
-            {step === 'email' ? t('Recevez un lien magique') : t('Vérifiez vos e-mails')}
-          </ScreenTitle>
-          <Text className="font-sans text-base text-muted mt-2 text-center">
-            {step === 'email'
-              ? t('On vous envoie un lien de connexion par email. Ouvrez-le sur cet appareil.')
-              : t(
-                  "Si un compte patient existe pour {email}, un lien de connexion vient d'être envoyé. Il est valable 15 minutes et ne s'utilise qu'une fois.",
-                  { email: email.trim() },
-                )}
-          </Text>
-        </View>
+      <BigTitle
+        text={step === 'email' ? t('Recevez un lien magique') : t('Vérifiez vos e-mails')}
+        sub={
+          step === 'email'
+            ? t('On vous envoie un lien de connexion par email. Ouvrez-le sur cet appareil.')
+            : t(
+                "Si un compte patient existe pour {email}, un lien de connexion vient d'être envoyé. Il est valable 15 minutes et ne s'utilise qu'une fois.",
+                { email: email.trim() },
+              )
+        }
+        className="mb-6"
+      />
 
         {step === 'email' ? (
           <>
@@ -91,29 +83,23 @@ export default function MagicLinkLogin() {
               value={email}
               onChangeText={setEmail}
               valid={emailValid}
+              icon={Mail}
             />
             <Text className="font-sans text-sm text-muted mb-3">
               {t('Réservé aux patients. Les praticiens se connectent avec leur mot de passe ou leur numéro de téléphone.')}
             </Text>
-            {errorMsg ? (
-              <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-                <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-              </View>
-            ) : null}
+            <ErrorNote>{errorMsg}</ErrorNote>
             <Button
               label={remaining > 0 ? t('Renvoyer le lien ({seconds} s)', { seconds: remaining }) : t('Envoyer le lien')}
               loading={sending}
               disabled={!emailValid || remaining > 0}
               onPress={onSend}
+              arrow
             />
           </>
         ) : (
           <>
-            {errorMsg ? (
-              <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-                <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-              </View>
-            ) : null}
+            <ErrorNote>{errorMsg}</ErrorNote>
             <Pressable onPress={onSend} disabled={sending || remaining > 0} className="mt-2 items-center">
               <Text className="font-sans-semibold text-sm" style={{ color: remaining > 0 ? colors.muted : tint }}>
                 {sending
@@ -128,7 +114,6 @@ export default function MagicLinkLogin() {
             </Pressable>
           </>
         )}
-      </KeyboardForm>
-    </SafeAreaView>
+    </Screen>
   );
 }

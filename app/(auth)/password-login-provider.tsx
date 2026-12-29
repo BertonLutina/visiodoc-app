@@ -1,13 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Field, ScreenTitle } from '@/components/ui';
-import { colors } from '@/theme/colors';
-import { BrandGlyph } from '@/components/BrandGlyph';
-import { BRAND_COLORS, BRAND_WORDMARK_FONT } from '@/theme/brand';
+import { Lock, Mail } from 'lucide-react-native';
+import { Button, ErrorNote, Field } from '@/components/ui';
+import { BigTitle, Screen, TopBar } from '@/components/layout';
 import { authErrorMessage, isEmailNotConfirmed, providerRefusal, providerRefusalMessage } from '@/utils/authError';
 import { providerHomeHref } from '@/services/accessPolicy';
 import { ResendConfirmation } from '@/components/ResendConfirmation';
@@ -62,23 +58,13 @@ export default function PasswordLoginProvider() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Email et mot de passe')}</Text>
-      </View>
-
-      <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 16 }}>
-        <View className="items-center mb-7">
-          <View style={{ marginBottom: 8 }}>
-            <BrandGlyph size={64} color={colors.accent} cameraColor={colors.bg} />
-          </View>
-          <Text style={{ fontFamily: BRAND_WORDMARK_FONT, fontSize: 22, color: BRAND_COLORS.wordmarkOnLight }}>VisioDoc</Text>
-          <ScreenTitle center className="mt-4">{t('Connexion praticien')}</ScreenTitle>
-          <Text className="font-sans text-base text-muted mt-2 text-center">{t('Portail praticien')}</Text>
-        </View>
+    <Screen form tone="provider" header={<TopBar title={t('Email et mot de passe')} />}>
+      <BigTitle
+        text={t('Connexion praticien')}
+        lightWords={1}
+        sub={t('Portail praticien')}
+        className="mt-2 mb-6"
+      />
 
         <Field
           label={t('Email professionnel')}
@@ -88,24 +74,22 @@ export default function PasswordLoginProvider() {
           value={email}
           onChangeText={setEmail}
           valid={email.includes('@') && email.includes('.')}
+          icon={Mail}
         />
         <Field
           label={t('Mot de passe')}
           placeholder="••••••••"
           secureTextEntry
+          icon={Lock}
           value={password}
           onChangeText={setPassword}
         />
 
         <Pressable className="self-end mb-6" onPress={() => router.push('/(auth)/forgot-password')}>
-          <Text className="font-sans-semibold text-sm text-accent">{t('Mot de passe oublié ?')}</Text>
+          <Text className="font-sans-bold text-sm text-accent">{t('Mot de passe oublié ?')}</Text>
         </Pressable>
 
-        {errorMsg ? (
-          <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-            <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-          </View>
-        ) : null}
+        <ErrorNote>{errorMsg}</ErrorNote>
 
         {unconfirmedEmail ? (
           <View className="mb-3">
@@ -119,6 +103,7 @@ export default function PasswordLoginProvider() {
           loading={loading && !busy}
           disabled={!(email.includes('@') && email.includes('.')) || password.length === 0}
           onPress={onSubmit}
+          arrow
         />
         <Button
           label={t('Créer un compte praticien')}
@@ -129,12 +114,11 @@ export default function PasswordLoginProvider() {
 
         <SocialButtons disabled={busy} onPress={onSocial} />
 
-        <View className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mt-4">
-          <Text className="font-sans-medium text-amber-700 text-sm text-center">
+        <View className="p-4 mt-5" style={{ backgroundColor: '#FFF4E5', borderRadius: 22 }}>
+          <Text className="font-sans-semibold text-amber-800 text-sm text-center">
             {t("⏳ L'accès est activé après vérification de votre compte par l'administrateur.")}
           </Text>
         </View>
-      </KeyboardForm>
-    </SafeAreaView>
+    </Screen>
   );
 }

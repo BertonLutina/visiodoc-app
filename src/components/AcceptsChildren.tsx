@@ -3,6 +3,7 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { Baby, Check } from 'lucide-react-native';
 import { Button } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { ListRow, Panel } from '@/components/layout';
 import { useAsync } from '@/hooks/useAsync';
 import {
   getAcceptsChildrenSettings,
@@ -42,7 +43,7 @@ export function AcceptsChildrenPrompt({ userId }: { userId: string }) {
   };
 
   return (
-    <View className="mx-5 mb-5 bg-surface border border-line rounded-3xl p-4">
+    <Panel className="mb-5">
       <View className="flex-row items-center mb-2">
         <Baby color={colors.accent} size={20} />
         <Text className="font-sans-bold text-ink ml-2 flex-1">{t('Acceptez-vous les consultations pour des enfants ?')}</Text>
@@ -76,7 +77,7 @@ export function AcceptsChildrenPrompt({ userId }: { userId: string }) {
         <Text className="font-sans-semibold text-xs text-muted underline">{t('Plus tard')}</Text>
       </Pressable>
       {failed ? <Text className="font-sans text-xs text-danger mt-2">{t('Une erreur est survenue. Réessayez plus tard.')}</Text> : null}
-    </View>
+    </Panel>
   );
 }
 
@@ -101,20 +102,16 @@ export function AcceptsChildrenSwitch({ userId }: { userId: string }) {
   };
 
   return (
-    <View className="bg-surface rounded-3xl border border-line px-4 py-4 mt-4">
-      <View className="flex-row items-center">
-        <View className="w-10 h-10 rounded-2xl bg-accent-50 items-center justify-center mr-3">
-          <Baby color={colors.accent} size={18} />
-        </View>
-        <View className="flex-1 mr-3">
-          <Text className="text-ink font-sans-semibold">{t("J'accepte les consultations pour des enfants")}</Text>
-          {req.data && req.data.acceptsChildren === null && override === null ? (
-            <Text className="font-sans text-xs text-muted mt-0.5">{t('Non précisé')}</Text>
-          ) : null}
-        </View>
-        <Switch value={value} onValueChange={onChange} disabled={req.loading || !!req.error} />
-      </View>
-      {failed ? <Text className="font-sans text-xs text-danger mt-2">{t('Une erreur est survenue. Réessayez plus tard.')}</Text> : null}
-    </View>
+    <Panel className="mt-3" style={{ paddingVertical: 4 }}>
+      <ListRow
+        icon={Baby}
+        title={t("J'accepte les consultations pour des enfants")}
+        sub={req.data && req.data.acceptsChildren === null && override === null ? t('Non précisé') : null}
+        right={
+          <Switch value={value} onValueChange={onChange} disabled={req.loading || !!req.error} trackColor={{ true: colors.accent, false: '#CFD8D4' }} thumbColor={colors.white} />
+        }
+      />
+      {failed ? <Text className="font-sans text-xs text-danger mb-3">{t('Une erreur est survenue. Réessayez plus tard.')}</Text> : null}
+    </Panel>
   );
 }

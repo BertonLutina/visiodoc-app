@@ -1,7 +1,6 @@
 import React from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   User as UserIcon,
   Stethoscope,
@@ -12,10 +11,12 @@ import {
   FileText,
   HelpCircle,
   LogOut,
-  ChevronRight,
+  CheckCircle2,
 } from 'lucide-react-native';
 import { AvatarPicker } from '@/components/AvatarPicker';
 import { colors } from '@/theme/colors';
+import { Button } from '@/components/ui';
+import { BigTitle, ListGroup, ListRow, Panel, QuickActions, Screen } from '@/components/layout';
 import { useAuth } from '@/contexts/AuthContext';
 import { BiometricToggleRow } from '@/components/BiometricToggleRow';
 import { PreferencesSection } from '@/components/PreferencesSection';
@@ -75,59 +76,37 @@ export default function ProviderProfile() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }}>
-        <View className="items-center mb-7">
-          <AvatarPicker initials={initials} size={76} tone="clay" />
-          <Text className="font-serif-bold text-2xl text-ink mt-3">{displayName}</Text>
-          <Text className="font-sans text-sm text-muted mt-0.5">
-            {t('Praticien')}
-          </Text>
-          {fullAccess ? (
-            <View className="bg-accent-50 px-3 py-1.5 rounded-full mt-3">
-              <Text className="font-sans-bold text-xs" style={{ color: '#9A3412' }}>{t('✓ Compte validé · Actif')}</Text>
-            </View>
-          ) : null}
+    <Screen tone="provider" tabs>
+      <View className="flex-row items-center mt-2 mb-4">
+        <AvatarPicker initials={initials} size={88} tone="clay" />
+        <View className="flex-1 ml-4">
+          <BigTitle text={displayName} lightWords={2} size={25} className="" />
+          <Text className="font-sans text-muted mt-1" style={{ fontSize: 14.5 }}>{specLabel ?? t('Praticien')}</Text>
         </View>
+      </View>
+      {fullAccess ? (
+        <Panel className="mb-4 flex-row items-center" style={{ paddingVertical: 14 }}>
+          <CheckCircle2 color={colors.primary} size={22} />
+          <Text className="font-sans-extrabold text-primary ml-2.5" style={{ fontSize: 15 }}>{t('✓ Compte validé · Actif').replace(/^✓\s*/, '')}</Text>
+        </Panel>
+      ) : null}
 
-        <PhoneInvite />
+      <PhoneInvite />
 
-        <View className="bg-surface rounded-3xl border border-line overflow-hidden">
-          {rows.map((r, i) => (
-            <Pressable
-              key={r.label}
-              onPress={r.onPress}
-              disabled={r.disabled}
-              className={`flex-row items-center px-4 py-4 ${r.disabled ? 'opacity-50' : ''} ${i < rows.length - 1 ? 'border-b border-line' : ''}`}
-            >
-              <View className="w-10 h-10 rounded-2xl bg-accent-50 items-center justify-center mr-3">
-                <r.icon color={colors.accent} size={18} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-ink font-sans-semibold">{t(r.label)}</Text>
-                {r.value ? <Text className="font-sans text-xs text-muted mt-0.5">{t(r.value)}</Text> : null}
-              </View>
-              {r.disabled ? null : <ChevronRight color={colors.muted} size={18} />}
-            </Pressable>
-          ))}
-        </View>
+      <QuickActions items={rows.slice(0, 3).map((r) => ({ key: r.label, label: t(r.label), icon: r.icon, onPress: r.onPress }))} />
+      <ListGroup className="mt-5">
+        {rows.slice(3).map((r) => (
+          <ListRow key={r.label} icon={r.icon} title={t(r.label)} sub={r.value ? t(r.value) : null} disabled={r.disabled} onPress={r.disabled ? undefined : r.onPress} />
+        ))}
+      </ListGroup>
 
-        {user?.id ? <AcceptsChildrenSwitch userId={user.id} /> : null}
+      {user?.id ? <AcceptsChildrenSwitch userId={user.id} /> : null}
 
-        <PreferencesSection tone="accent" />
+      <PreferencesSection tone="accent" />
+      <BiometricToggleRow tone="accent" />
+      <LegalAccountSection />
 
-        <BiometricToggleRow tone="accent" />
-
-        <LegalAccountSection />
-
-        <Pressable
-          onPress={onLogout}
-          className="flex-row items-center justify-center mt-5 py-4 rounded-2xl border border-line bg-surface"
-        >
-          <LogOut color={colors.danger} size={18} />
-          <Text className="text-danger font-sans-bold ml-2">{t('Se déconnecter')}</Text>
-        </Pressable>
-      </ScrollView>
-    </SafeAreaView>
+      <Button label={t('Se déconnecter')} variant="danger" icon={LogOut} onPress={onLogout} className="mt-5" />
+    </Screen>
   );
 }

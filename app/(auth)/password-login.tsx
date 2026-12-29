@@ -1,12 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Field, ScreenTitle } from '@/components/ui';
-import { colors } from '@/theme/colors';
-import { BrandLogo } from '@/components/BrandLogo';
+import { Lock, Mail } from 'lucide-react-native';
+import { Button, ErrorNote, Field } from '@/components/ui';
+import { BigTitle, Screen, TopBar } from '@/components/layout';
 import { authErrorMessage, isEmailNotConfirmed, providerRefusal, providerRefusalMessage } from '@/utils/authError';
 import { providerHomeHref } from '@/services/accessPolicy';
 import { ResendConfirmation } from '@/components/ResendConfirmation';
@@ -61,24 +58,13 @@ export default function PasswordLogin() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Email et mot de passe')}</Text>
-      </View>
-
-      <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 16 }}>
-        <View className="items-center mb-7">
-          <View style={{ marginBottom: 8 }}>
-            <BrandLogo size={56} withWordmark />
-          </View>
-          <ScreenTitle center className="mt-4">{t('Content de vous revoir')}</ScreenTitle>
-          <Text className="font-sans text-base text-muted mt-2 text-center">
-            {t('Accédez à votre espace santé')}
-          </Text>
-        </View>
+    <Screen form header={<TopBar title={t('Email et mot de passe')} />}>
+      <BigTitle
+        text={t('Content de vous revoir')}
+        lightWords={2}
+        sub={t('Accédez à votre espace santé')}
+        className="mt-2 mb-6"
+      />
 
         <Field
           label={t('Adresse email')}
@@ -88,24 +74,22 @@ export default function PasswordLogin() {
           value={email}
           onChangeText={setEmail}
           valid={email.includes('@') && email.includes('.')}
+          icon={Mail}
         />
         <Field
           label={t('Mot de passe')}
           placeholder="••••••••"
           secureTextEntry
+          icon={Lock}
           value={password}
           onChangeText={setPassword}
         />
 
         <Pressable className="self-end mb-6" onPress={() => router.push('/(auth)/forgot-password')}>
-          <Text className="font-sans-semibold text-sm text-primary">{t('Mot de passe oublié ?')}</Text>
+          <Text className="font-sans-bold text-sm text-primary">{t('Mot de passe oublié ?')}</Text>
         </Pressable>
 
-        {errorMsg ? (
-          <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-            <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-          </View>
-        ) : null}
+        <ErrorNote>{errorMsg}</ErrorNote>
 
         {unconfirmedEmail ? (
           <View className="mb-3">
@@ -118,6 +102,7 @@ export default function PasswordLogin() {
           loading={loading && !busy}
           disabled={!(email.includes('@') && email.includes('.')) || password.length === 0}
           onPress={onSubmit}
+          arrow
         />
         <Button
           label={t('Créer un compte patient')}
@@ -127,7 +112,6 @@ export default function PasswordLogin() {
         />
 
         <SocialButtons disabled={busy} onPress={onSocial} />
-      </KeyboardForm>
-    </SafeAreaView>
+    </Screen>
   );
 }

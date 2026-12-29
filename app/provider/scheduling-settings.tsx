@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { Button, Card } from '@/components/ui';
+import { Alert, Text } from 'react-native';
+import { Button, ErrorNote } from '@/components/ui';
+import { Chips, Panel, Screen, TopBar } from '@/components/layout';
 import { AvailabilityTabs } from '@/components/AvailabilityTabs';
-import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { currentProvider } from '@/data/mockProvider';
 import { getSchedulingSettings, saveSchedulingSettings } from '@/services/providerApi';
@@ -73,53 +70,35 @@ export default function SchedulingSettingsScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Réglages de réservation')}</Text>
-      </View>
+    <Screen
+      tone="provider"
+      header={<TopBar title={t('Réglages de réservation')} />}
+      footer={!loading && !loadError ? <Button label={t('Enregistrer les réglages')} arrow loading={saving} onPress={onSave} /> : undefined}
+    >
+      <AvailabilityTabs active="settings" />
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 32 }}>
-        <AvailabilityTabs active="settings" />
-
-        {loading ? (
-          <Text className="font-sans text-muted text-center mt-6">{t('Chargement…')}</Text>
-        ) : loadError ? (
-          <View className="bg-sand rounded-2xl px-4 py-4 mt-2 items-center">
-            <Text className="font-sans-medium text-sm text-clay text-center mb-3">{loadError}</Text>
-            <Button label={t('Réessayer')} variant="outline" onPress={() => setRetryNonce((n) => n + 1)} />
-          </View>
-        ) : (
-          <>
-            {FIELDS.map((f) => (
-              <Card key={f.key} className="mb-3">
-                <Text className="font-sans-bold text-ink mb-1">{t(f.label)}</Text>
-                <Text className="font-sans text-xs text-muted mb-3">{t(f.hint)}</Text>
-                <View className="flex-row flex-wrap">
-                  {f.options.map((opt) => {
-                    const on = settings[f.key] === opt;
-                    return (
-                      <Pressable
-                        key={opt}
-                        onPress={() => setSettings((s) => ({ ...s, [f.key]: opt }))}
-                        className={`px-4 py-2.5 rounded-2xl mr-2 mb-2 ${on ? 'bg-accent' : 'bg-bg border border-line'}`}
-                      >
-                        <Text className={`font-sans-bold text-sm ${on ? 'text-white' : 'text-ink'}`}>
-                          {opt} {t(f.unit)}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </Card>
-            ))}
-
-            <Button label={t('Enregistrer les réglages')} variant="accent" loading={saving} onPress={onSave} className="mt-2" />
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+      {loading ? (
+        <Text className="font-sans text-muted text-center mt-6">{t('Chargement…')}</Text>
+      ) : loadError ? (
+        <>
+          <ErrorNote>{loadError}</ErrorNote>
+          <Button label={t('Réessayer')} variant="outline" onPress={() => setRetryNonce((n) => n + 1)} />
+        </>
+      ) : (
+        FIELDS.map((f) => (
+          <Panel key={f.key} className="mb-4">
+            <Text className="font-sans-extrabold text-ink" style={{ fontSize: 16.5 }}>{t(f.label)}</Text>
+            <Text className="font-sans text-muted mt-1 mb-4" style={{ fontSize: 13.5, lineHeight: 19 }}>{t(f.hint)}</Text>
+            <Chips
+              wrap
+              items={f.options.map((opt) => ({ key: String(opt), label: `${opt} ${t(f.unit)}` }))}
+              value={String(settings[f.key])}
+              onChange={(opt) => setSettings((s) => ({ ...s, [f.key]: Number(opt) }))}
+              className=""
+            />
+          </Panel>
+        ))
+      )}
+    </Screen>
   );
 }

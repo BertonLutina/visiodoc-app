@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { shadows } from '@/theme/tones';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/i18n';
 import { countUnreadNotifications, subscribeToNotifications } from '@/services/notifications';
@@ -34,9 +35,10 @@ export function NotificationBell() {
       accessibilityRole="button"
       accessibilityLabel={t('Notifications')}
       hitSlop={8}
-      className="w-11 h-11 rounded-full bg-white items-center justify-center mr-2 border border-line"
+      className="w-12 h-12 rounded-full bg-white items-center justify-center"
+      style={shadows.soft}
     >
-      <Bell size={20} color={colors.ink} />
+      <Bell size={22} color={colors.ink} />
       {count > 0 && (
         <View
           className="absolute -top-1 -right-1 rounded-full items-center justify-center px-1"

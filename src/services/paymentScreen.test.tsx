@@ -12,7 +12,11 @@ jest.mock('expo-router', () => ({
     },
   }),
 }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: any) => children }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }: any) => children,
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+jest.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'pat-1', role: 'patient' } }) }));
 jest.mock('react-native-webview', () => ({ WebView: () => null }));
 jest.mock('@/i18n', () => ({ useT: () => (s: string) => s }));
 jest.mock('@/services/paymentWidget', () => ({

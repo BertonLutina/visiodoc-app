@@ -956,6 +956,7 @@ export const ln: Record<string, string> = {
   "{count} sur 3 reçu": "{count} na 3 ezwami",
   "Impossible de charger tes documents. Réessaie.": "Tokoki kolakisa bapapye na yo te. Meká lisusu.",
   "Choisir un fichier": "Pona fichier",
+  "Voir tout": "Tala nyonso",
   "Voir le document envoyé": "Tala papye etindami",
   "PDF, JPEG ou PNG, 5 Mo maximum. Les photos ne sont pas enregistrées dans ta galerie.": "PDF, JPEG to PNG, 5 Mo mingi. Bafoto babombami na galerie na yo te.",
   "Recevoir la liste sur WhatsApp": "Zwa liste na WhatsApp",

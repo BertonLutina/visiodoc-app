@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, KeyRound, MailCheck } from 'lucide-react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Field, ScreenTitle } from '@/components/ui';
+import { KeyRound, Mail, MailCheck } from 'lucide-react-native';
+import { Button, ErrorNote, Field } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { BigTitle, Ring, Screen, TopBar } from '@/components/layout';
 import { authErrorMessage } from '@/utils/authError';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/i18n';
@@ -34,26 +33,21 @@ export default function ForgotPassword() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Mot de passe oublié')}</Text>
+    <Screen form header={<TopBar title={t('Mot de passe oublié')} />}>
+      <View className="items-center mt-6 mb-7">
+        <Ring value={sent ? 100 : 72} size={150} stroke={10}>
+          {sent ? <MailCheck color={colors.primary} size={50} /> : <KeyRound color={colors.primary} size={50} />}
+        </Ring>
       </View>
-
-      <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 24 }}>
-        <View className="items-center mb-8">
-          <View className="w-14 h-14 rounded-3xl bg-primary-50 items-center justify-center mb-4">
-            {sent ? <MailCheck color={colors.primary} size={28} /> : <KeyRound color={colors.primary} size={28} />}
-          </View>
-          <ScreenTitle center>{sent ? t('Email envoyé') : t('Réinitialiser')}</ScreenTitle>
-          <Text className="font-sans text-base text-muted mt-2 text-center">
-            {sent
-              ? t('Si un compte existe pour {email}, vous recevrez un lien pour choisir un nouveau mot de passe.', { email })
-              : t('Entrez votre email, on vous envoie un lien de réinitialisation.')}
-          </Text>
-        </View>
+      <BigTitle
+        text={sent ? t('Email envoyé') : t('Réinitialiser')}
+        sub={
+          sent
+            ? t('Si un compte existe pour {email}, vous recevrez un lien pour choisir un nouveau mot de passe.', { email })
+            : t('Entrez votre email, on vous envoie un lien de réinitialisation.')
+        }
+        className="mb-6"
+      />
 
         {sent ? (
           <Button label={t('Retour à la connexion')} onPress={() => router.back()} />
@@ -67,16 +61,12 @@ export default function ForgotPassword() {
               value={email}
               onChangeText={setEmail}
               valid={emailValid}
+              icon={Mail}
             />
-            {errorMsg ? (
-              <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-                <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-              </View>
-            ) : null}
-            <Button label={t('Envoyer le lien')} loading={sending} disabled={!emailValid} onPress={onSend} />
+            <ErrorNote>{errorMsg}</ErrorNote>
+            <Button label={t('Envoyer le lien')} loading={sending} disabled={!emailValid} onPress={onSend} arrow />
           </>
         )}
-      </KeyboardForm>
-    </SafeAreaView>
+    </Screen>
   );
 }

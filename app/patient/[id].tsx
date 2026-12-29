@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Plus } from 'lucide-react-native';
-import { Avatar, Badge, Card, SectionTitle } from '@/components/ui';
+import { AlertTriangle, ChevronRight, Lock, Phone, Plus, Video } from 'lucide-react-native';
+import { Avatar, Badge, ErrorNote } from '@/components/ui';
+import { Chips, EmptyState, IconButton, IconTile, ListGroup, ListRow, Panel, Screen, SectionHeader, TopBar } from '@/components/layout';
 import { colors } from '@/theme/colors';
 import { useAsync } from '@/hooks/useAsync';
 import { getPatient, getPatientConsultationHistory } from '@/services/providerApi';
@@ -107,147 +107,104 @@ export default function PatientProfile() {
     return byStatus.filter((r) => r.kind === f.match);
   }, [records, activeFilter, showArchived, kindFilters]);
 
+  const suffix = childId ? `&childId=${childId}` : '';
+  const addEntry = () => router.push(`/patient/record-form?patientId=${id}${suffix}`);
+
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center justify-between px-5 pt-2 pb-2">
+    <Screen tone="provider" header={<TopBar title={t('Fiche patient')} right={<IconButton icon={Plus} filled label={t('Ajouter')} onPress={addEntry} />} />}>
+      {patientError ? <ErrorNote>{t('Erreur de chargement de la fiche patient. Réessayez.')}</ErrorNote> : null}
+
+      <Panel>
         <View className="flex-row items-center">
-          <Pressable onPress={() => router.back()} className="p-1 mr-2">
-            <ChevronLeft color={colors.ink} size={26} />
-          </Pressable>
-          <Text className="font-sans-bold text-lg text-ink">{t('Fiche patient')}</Text>
-        </View>
-        <Pressable
-          onPress={() => router.push(`/patient/record-form?patientId=${id}${childId ? `&childId=${childId}` : ''}`)}
-          className="flex-row items-center bg-primary px-3.5 py-2 rounded-2xl"
-        >
-          <Plus color={colors.white} size={16} />
-          <Text className="font-sans-bold text-white text-sm ml-1">{t('Ajouter')}</Text>
-        </Pressable>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
-        {patientError ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center mb-4">
-            <Text className="font-sans-semibold text-ink text-center">
-              {t('Erreur de chargement de la fiche patient. Réessayez.')}
+          <Avatar initials={patient?.initials ?? '?'} size={80} />
+          <View className="flex-1 ml-4">
+            <Text className="font-sans-extrabold text-ink" style={{ fontSize: 21, letterSpacing: -0.4 }}>
+              {patient ? `${patient.firstName} ${patient.lastName}` : childId ? t('Enfant') : t('Patient')}
             </Text>
+            {patient && (
+              <Text className="font-sans text-muted mt-1" style={{ fontSize: 14.5 }}>
+                {patient.age !== null ? `${patient.age} ${t('ans')}` : t('Âge inconnu')}
+                {` · ${genderLabel(patient.gender)}`}
+                {patient.bloodType ? ` · ${patient.bloodType}` : ''}
+              </Text>
+            )}
+            {childId && patient ? <Text className="font-sans-semibold text-xs text-clay mt-1">{t('Profil santé déclaré par le parent')}</Text> : null}
           </View>
-        ) : null}
-
-        <View className="items-center mb-6">
-          <Avatar initials={patient?.initials ?? '?'} size={80} tone="light" />
-          <Text className="font-serif-bold text-2xl text-ink mt-3">
-            {patient ? `${patient.firstName} ${patient.lastName}` : childId ? t('Enfant') : t('Patient')}
-          </Text>
-          {childId && patient ? (
-            <Text className="font-sans text-xs text-clay mt-1">{t('Profil santé déclaré par le parent')}</Text>
-          ) : null}
-          {patient && (
-            <Text className="font-sans text-sm text-muted mt-0.5">
-              {patient.age !== null ? `${patient.age} ${t('ans')}` : t('Âge inconnu')}
-              {` · ${genderLabel(patient.gender)}`}
-              {patient.bloodType ? ` · ${patient.bloodType}` : ''}
+        </View>
+        {patient?.allergiesSummary ? (
+          <Panel tint="danger" className="mt-3.5 flex-row items-center" style={{ borderRadius: 18, padding: 13 }}>
+            <AlertTriangle color="#B42318" size={19} />
+            <Text className="flex-1 font-sans-bold ml-2.5" style={{ color: '#B42318', fontSize: 14.5 }}>
+              {t('⚠ Allergies :').replace(/^⚠\s*/, '')} {patient.allergiesSummary}
             </Text>
-          )}
-          {patient?.allergiesSummary ? (
-            <View className="mt-2 bg-red-50 px-3 py-1.5 rounded-full">
-              <Text className="font-sans-bold text-xs text-danger">{t('⚠ Allergies :')} {patient.allergiesSummary}</Text>
-            </View>
-          ) : null}
-          {patient?.emergencyContactName ? (
-            <View className="mt-3 items-center">
+          </Panel>
+        ) : null}
+        {patient?.emergencyContactName ? (
+          <View className="mt-3.5 flex-row items-center">
+            <Phone color={colors.accent} size={19} />
+            <View className="flex-1 ml-3">
               <Text className="font-sans text-xs text-muted">{t("Contact d'urgence")}</Text>
-              <Text className="font-sans-semibold text-sm text-ink mt-0.5">
+              <Text className="font-sans-bold text-ink mt-0.5" style={{ fontSize: 14.5 }}>
                 {patient.emergencyContactName}
                 {patient.emergencyContactPhone ? ` · ${patient.emergencyContactPhone}` : ''}
               </Text>
             </View>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
+      </Panel>
 
-        <SectionTitle>{t('Historique médical')}</SectionTitle>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-          {kindFilters.map((f) => {
-            const on = f.key === activeFilter;
-            return (
-              <Pressable
-                key={f.key}
-                onPress={() => setActiveFilter(f.key)}
-                className={`px-4 py-2 rounded-full mr-2 ${on ? 'bg-primary' : 'bg-surface border border-line'}`}
-              >
-                <Text className={`text-sm font-sans-semibold ${on ? 'text-white' : 'text-muted'}`}>{t(f.key)}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-        <Pressable onPress={() => setShowArchived((s) => !s)} className="self-start mb-3">
-          <Text className="font-sans-semibold text-xs text-muted underline">
-            {showArchived ? t('Masquer les entrées archivées') : t('Afficher les entrées archivées')}
-          </Text>
-        </Pressable>
+      <SectionHeader title={t('Historique médical')} />
+      <Chips items={kindFilters.map((f) => ({ key: f.key, label: t(f.key) }))} value={activeFilter} onChange={setActiveFilter} className="mb-3" />
 
-        {accessRevoked ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center mb-6">
-            <Text className="font-sans-semibold text-ink text-center">
-              {t("Le parent a retiré l'accès au dossier de l'enfant.")}
-            </Text>
-          </View>
-        ) : recordsError ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center mb-6">
-            <Text className="font-sans-semibold text-ink text-center">{t('Erreur de chargement. Réessayez.')}</Text>
-          </View>
-        ) : visibleRecords.length === 0 ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center mb-6">
-            <Text className="font-sans-semibold text-ink text-center">{t('Aucun élément pour le moment')}</Text>
-          </View>
-        ) : (
-          visibleRecords.map((r) => {
-            const meta = RECORD_KIND_META[r.kind];
-            return (
-              <Pressable
-                key={r.id}
-                onPress={() => router.push(`/patient/record-form?patientId=${id}&recordId=${r.id}${childId ? `&childId=${childId}` : ''}`)}
-                style={{ opacity: r.status === 'inactive' ? 0.5 : 1 }}
-              >
-                <Card className="mb-3 flex-row items-center">
-                  <View
-                    className="w-11 h-11 rounded-2xl items-center justify-center mr-3"
-                    style={{ backgroundColor: meta.color + '22' }}
-                  >
-                    <meta.icon color={meta.color} size={20} />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-xs font-sans-bold" style={{ color: meta.color }}>
-                      {t(meta.label)}
-                    </Text>
-                    <Text className="font-sans-bold text-ink mt-0.5">{r.title}</Text>
-                    <Text className="font-sans text-xs text-muted mt-0.5">{r.date}</Text>
-                  </View>
-                  {r.attachments.length > 0 ? <Badge label={t('{n} pièce(s)', { n: r.attachments.length })} tone="slate" /> : null}
-                </Card>
-              </Pressable>
-            );
-          })
-        )}
+      {accessRevoked ? (
+        <EmptyState icon={Lock} title={t("Le parent a retiré l'accès au dossier de l'enfant.")} />
+      ) : recordsError ? (
+        <ErrorNote>{t('Erreur de chargement. Réessayez.')}</ErrorNote>
+      ) : visibleRecords.length === 0 ? (
+        <Panel className="mb-3">
+          <Text className="font-sans text-sm text-muted text-center">{t('Aucun élément pour le moment')}</Text>
+        </Panel>
+      ) : (
+        visibleRecords.map((r) => {
+          const meta = RECORD_KIND_META[r.kind];
+          return (
+            <Panel
+              key={r.id}
+              className="mb-3 flex-row items-center"
+              style={{ opacity: r.status === 'inactive' ? 0.5 : 1 }}
+              onPress={() => router.push(`/patient/record-form?patientId=${id}&recordId=${r.id}${suffix}`)}
+            >
+              <IconTile icon={meta.icon} color={meta.color} bg={meta.color + '1F'} />
+              <View className="flex-1 mx-3">
+                <Text className="font-sans-extrabold" style={{ color: meta.color, fontSize: 12.5 }}>{t(meta.label)}</Text>
+                <Text className="font-sans-bold text-ink mt-0.5" style={{ fontSize: 15.5, lineHeight: 20 }}>{r.title}</Text>
+                <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13 }}>{r.date}</Text>
+              </View>
+              {r.attachments.length > 0 ? <Badge label={t('{n} pièce(s)', { n: r.attachments.length })} tone="slate" /> : <ChevronRight color={colors.faint} size={20} />}
+            </Panel>
+          );
+        })
+      )}
+      <Pressable onPress={() => setShowArchived((s) => !s)} accessibilityRole="button" className="self-start justify-center" style={{ minHeight: 44 }}>
+        <Text className="font-sans-bold text-accent" style={{ fontSize: 14 }}>
+          {showArchived ? t('Masquer les entrées archivées') : t('Afficher les entrées archivées')}
+        </Text>
+      </Pressable>
 
-        <SectionTitle>{t('Historique des consultations')}</SectionTitle>
-        {consultationsError ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center">
-            <Text className="font-sans-semibold text-ink text-center">{t('Erreur de chargement. Réessayez.')}</Text>
-          </View>
-        ) : (consultations ?? []).length === 0 ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center">
-            <Text className="font-sans-semibold text-ink text-center">{t('Aucune consultation pour le moment')}</Text>
-          </View>
-        ) : (
-          (consultations ?? []).map((c) => (
-            <Card key={c.id} className="mb-3">
-              <Text className="font-sans-bold text-ink">{c.reason || t('Consultation')}</Text>
-              <Text className="font-sans text-xs text-muted mt-0.5">{c.dateLabel}</Text>
-            </Card>
-          ))
-        )}
-      </ScrollView>
-    </SafeAreaView>
+      <SectionHeader title={t('Historique des consultations')} className="mt-4 mb-3" />
+      {consultationsError ? (
+        <ErrorNote>{t('Erreur de chargement. Réessayez.')}</ErrorNote>
+      ) : (consultations ?? []).length === 0 ? (
+        <Panel>
+          <Text className="font-sans text-sm text-muted text-center">{t('Aucune consultation pour le moment')}</Text>
+        </Panel>
+      ) : (
+        <ListGroup>
+          {(consultations ?? []).map((c) => (
+            <ListRow key={c.id} icon={Video} title={c.reason || t('Consultation')} sub={c.dateLabel} />
+          ))}
+        </ListGroup>
+      )}
+    </Screen>
   );
 }

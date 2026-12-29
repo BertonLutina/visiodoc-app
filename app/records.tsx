@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { Card } from '@/components/ui';
+import { Pill, Shield } from 'lucide-react-native';
+import { Avatar, Badge } from '@/components/ui';
+import { Chips, IconTile, ListRow, Panel, Screen, TopBar } from '@/components/layout';
+import { useAvatarUri } from '@/hooks/useAvatarUri';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -19,6 +20,7 @@ export default function MedicalRecords() {
   const t = useT();
   const { code: lang } = useLanguage();
   const { user } = useAuth();
+  const avatarUri = useAvatarUri(user);
   const uid = user?.id ?? 'patient-1';
   const [active, setActive] = useState('Tout');
   // « Moi / Léa / Paul » : les relevés de chaque personne restent séparés.
@@ -56,101 +58,70 @@ export default function MedicalRecords() {
     return all.filter((r) => r.kind === f.match);
   }, [active, records, filters, person]);
 
-  return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink flex-1">{t('Dossier médical')}</Text>
-        <Pressable onPress={() => router.push('/prescriptions')} accessibilityRole="button" className="bg-primary-50 px-3 py-2 rounded-full">
-          <Text className="font-sans-bold text-xs text-primary">{t('Mes ordonnances')}</Text>
-        </Pressable>
-      </View>
+  const people = [
+    { key: 'self' as PersonKey, label: t('Moi'), initials: initialsOf(user?.firstName, user?.lastName) },
+    ...(children ?? []).map((c) => ({ key: c.id as PersonKey, label: c.firstName, initials: initialsOf(c.firstName, c.lastName) })),
+  ];
 
-      {(children ?? []).length > 0 ? (
-        <View className="px-5 pb-2">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {[{ key: 'self' as PersonKey, label: t('Moi') }, ...(children ?? []).map((c) => ({ key: c.id as PersonKey, label: c.firstName }))].map((p) => {
+  return (
+    <Screen header={<TopBar title={t('Dossier médical')} />}>
+      {people.length > 1 ? (
+        <View style={{ marginHorizontal: -20 }} className="mb-3">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 16 }}>
+            {people.map((p) => {
               const on = p.key === person;
               return (
-                <Pressable
-                  key={p.key}
-                  onPress={() => setPerson(p.key)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  className={`px-4 py-2 rounded-full mr-2 ${on ? 'bg-accent' : 'bg-surface border border-line'}`}
-                >
-                  <Text className={`text-sm font-sans-semibold ${on ? 'text-white' : 'text-muted'}`}>{p.label}</Text>
+                <Pressable key={p.key} onPress={() => setPerson(p.key)} accessibilityRole="radio" accessibilityState={{ selected: on }} className="items-center">
+                  <View style={{ borderRadius: 40, padding: 3, borderWidth: 2.5, borderColor: on ? colors.primary : 'transparent' }}>
+                    <Avatar initials={p.initials} size={60} uri={p.key === 'self' ? avatarUri : undefined} />
+                  </View>
+                  <Text className={`font-sans-bold mt-1 ${on ? 'text-ink' : 'text-muted'}`} style={{ fontSize: 13.5 }}>{p.label}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
-          {person !== 'self' ? (
-            <Pressable onPress={() => router.push(`/children/${person}`)} className="self-start mt-2">
-              <Text className="font-sans-semibold text-xs text-primary underline">{t('Profil santé et accès des médecins')}</Text>
-            </Pressable>
-          ) : null}
         </View>
       ) : null}
 
-      <View className="px-5 pb-2">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {filters.map((f) => {
-            const on = f.key === active;
-            return (
-              <Pressable
-                key={f.key}
-                onPress={() => setActive(f.key)}
-                className={`px-4 py-2 rounded-full mr-2 ${on ? 'bg-primary' : 'bg-surface border border-line'}`}
-              >
-                <Text className={`text-sm font-sans-semibold ${on ? 'text-white' : 'text-muted'}`}>{t(f.key)}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 12 }}>
-        {person === 'self' && (consents ?? []).length > 0 ? (
-          <Card className="mb-4">
-            <Text className="font-sans-bold text-ink">{t('Qui peut lire mon dossier')}</Text>
-            <Text className="font-sans text-xs text-muted mt-0.5 mb-2">
-              {t("L'accès est accordé automatiquement au praticien que vous réservez.")}
-            </Text>
-            {(consents ?? []).map((c) => (
-              <View key={c.id} className="flex-row items-center justify-between py-1.5">
-                <Text className="font-sans text-ink flex-1 mr-3" numberOfLines={1}>{c.doctorName}</Text>
-                <Text
-                  className={`font-sans-semibold text-xs ${c.state === 'granted' ? 'text-primary' : 'text-muted'}`}
-                >
-                  {consentLabel[c.state]}
-                </Text>
-              </View>
-            ))}
-          </Card>
+      <Panel className="mb-4" style={{ paddingVertical: 3 }}>
+        <ListRow icon={Pill} title={t('Mes ordonnances')} onPress={() => router.push('/prescriptions')} divider={person !== 'self'} />
+        {person !== 'self' ? (
+          <ListRow icon={Shield} title={t('Profil santé et accès des médecins')} onPress={() => router.push(`/children/${person}`)} />
         ) : null}
-        {list.map((r) => {
-          const meta = RECORD_KIND_META[r.kind];
-          return (
-            <Card key={r.id} className="mb-3 flex-row">
-              <View
-                className="w-11 h-11 rounded-2xl items-center justify-center mr-3"
-                style={{ backgroundColor: meta.color + '22' }}
-              >
-                <meta.icon color={meta.color} size={20} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-xs font-sans-bold" style={{ color: meta.color }}>
-                  {t(meta.label)}
-                </Text>
-                <Text className="font-sans-bold text-ink mt-0.5">{r.title}</Text>
-                <Text className="font-sans text-xs text-muted mt-0.5">{r.date}</Text>
-              </View>
-            </Card>
-          );
-        })}
-      </ScrollView>
-    </SafeAreaView>
+      </Panel>
+
+      <Chips items={filters.map((f) => ({ key: f.key, label: t(f.key) }))} value={active} onChange={setActive} />
+
+      {list.map((r) => {
+        const meta = RECORD_KIND_META[r.kind];
+        return (
+          <Panel key={r.id} className="mb-3 flex-row items-center">
+            <IconTile icon={meta.icon} color={meta.color} bg={meta.color + '1F'} />
+            <View className="flex-1 ml-3">
+              <Text className="font-sans-extrabold" style={{ color: meta.color, fontSize: 12.5 }}>{t(meta.label)}</Text>
+              <Text className="font-sans-bold text-ink mt-0.5" style={{ fontSize: 16, lineHeight: 21 }}>{r.title}</Text>
+              <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13 }}>{r.date}</Text>
+            </View>
+          </Panel>
+        );
+      })}
+
+      {person === 'self' && (consents ?? []).length > 0 ? (
+        <Panel className="mt-2" style={{ backgroundColor: 'rgba(255,255,255,0.7)' }}>
+          <Text className="font-sans-extrabold text-ink" style={{ fontSize: 16 }}>{t('Qui peut lire mon dossier')}</Text>
+          <Text className="font-sans text-xs text-muted mt-1 mb-2 leading-5">
+            {t("L'accès est accordé automatiquement au praticien que vous réservez.")}
+          </Text>
+          {(consents ?? []).map((c) => (
+            <View key={c.id} className="flex-row items-center justify-between py-2">
+              <Text className="font-sans-bold text-ink flex-1 mr-3" numberOfLines={1}>{c.doctorName}</Text>
+              <Badge label={consentLabel[c.state]} tone={c.state === 'granted' ? 'green' : 'slate'} />
+            </View>
+          ))}
+        </Panel>
+      ) : null}
+    </Screen>
   );
 }
+
+const initialsOf = (a?: string, b?: string) => `${(a ?? '').charAt(0)}${(b ?? '').charAt(0)}`.toUpperCase() || 'VD';

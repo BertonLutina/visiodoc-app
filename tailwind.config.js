@@ -22,16 +22,16 @@ module.exports = {
         },
         // Orange VisioDoc — accent / rôle médecin prestataire
         accent: {
-          DEFAULT: '#EA580C',
-          50: '#FFF7ED',
-          600: '#EA580C',
+          DEFAULT: '#D9500A',
+          50: '#FFF0E4',
+          600: '#D9500A',
           700: '#9A3412',
         },
         soft: '#2E9B79', // vert moyen — actions secondaires
         mint: '#9FE1CB', // menthe — fonds doux
         clay: '#9A3412', // accent terre/orange foncé — méta, dates
         ink: '#111111',
-        muted: '#6B7280',
+        muted: '#5F6B67',
         line: '#E5E7EB',
         bg: '#F8FAFB',
         surface: '#FFFFFF',
@@ -46,15 +46,12 @@ module.exports = {
       },
       fontFamily: {
         // Sans Bloom — UI, corps de texte
+        'sans-light': ['Mulish_300Light'],
         sans: ['Mulish_400Regular'],
         'sans-medium': ['Mulish_500Medium'],
         'sans-semibold': ['Mulish_600SemiBold'],
         'sans-bold': ['Mulish_700Bold'],
         'sans-extrabold': ['Mulish_800ExtraBold'],
-        // Serif Bloom — titres éditoriaux
-        serif: ['Fraunces_500Medium'],
-        'serif-semibold': ['Fraunces_600SemiBold'],
-        'serif-bold': ['Fraunces_700Bold'],
         // Mot-symbole VisioDoc
         brand: ['Poppins-Bold'],
       },

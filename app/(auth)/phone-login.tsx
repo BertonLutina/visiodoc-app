@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Smartphone } from 'lucide-react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Field, ScreenTitle } from '@/components/ui';
+import { Mail, Smartphone } from 'lucide-react-native';
+import { Button, ErrorNote, Field } from '@/components/ui';
+import { BigTitle, Ring, Screen, TopBar } from '@/components/layout';
+import { CodeField } from '@/components/CodeField';
 import { PhoneField } from '@/components/PhoneField';
 import { splitE164 } from '@/data/dialCodes';
 import { CityCommuneFields } from '@/components/CityCommuneFields';
@@ -48,7 +48,6 @@ export default function PhoneLogin() {
   const { role } = useLocalSearchParams<{ role?: string }>();
   const isProvider = role === 'provider';
   const tint = isProvider ? colors.accent : colors.primary;
-  const tileBg = isProvider ? 'bg-accent-50' : 'bg-primary-50';
   const variant = isProvider ? 'accent' : 'primary';
 
   const [step, setStep] = useState<'phone' | 'code' | 'identity' | 'credentials'>('phone');
@@ -263,82 +262,68 @@ export default function PhoneLogin() {
     }
   };
 
+  const title =
+    step === 'phone'
+      ? t('Votre numéro')
+      : step === 'code'
+        ? t('Entrez le code')
+        : step === 'identity'
+          ? t('Votre identité')
+          : t('Vos identifiants de connexion');
+  const intro =
+    step === 'phone'
+      ? otpIntroText(otpInfo)
+      : step === 'code'
+        ? otpSentText(otpInfo)
+        : step === 'identity'
+          ? t('Pour finaliser votre inscription, renseignez votre identité.')
+          : t("Ajoutez un e-mail et un mot de passe pour pouvoir aussi vous connecter par e-mail.");
+
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable
-          onPress={() =>
+    <Screen
+      form
+      tone={isProvider ? 'provider' : 'patient'}
+      header={
+        <TopBar
+          title={t('Connexion par téléphone')}
+          onBack={() =>
             step === 'credentials' || step === 'identity' ? goBackToPhone() : step === 'code' ? setStep('phone') : router.back()
           }
-          className="p-1 mr-2"
-        >
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Connexion par téléphone')}</Text>
-      </View>
-
-      <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 24 }}>
-        <View className="items-center mb-8">
-          <View className={`w-14 h-14 rounded-3xl items-center justify-center mb-4 ${tileBg}`}>
-            {otpInfo?.channel === 'whatsapp' ? <WhatsAppIcon size={34} /> : <Smartphone color={tint} size={28} />}
-          </View>
-          <ScreenTitle center>
-            {step === 'phone'
-              ? t('Votre numéro')
-              : step === 'code'
-                ? t('Entrez le code')
-                : step === 'identity'
-                  ? t('Votre identité')
-                  : t('Vos identifiants de connexion')}
-          </ScreenTitle>
-          <Text className="font-sans text-base text-muted mt-2 text-center">
-            {step === 'phone'
-              ? otpIntroText(otpInfo)
-              : step === 'code'
-                ? otpSentText(otpInfo)
-                : step === 'identity'
-                  ? t('Pour finaliser votre inscription, renseignez votre identité.')
-                  : t("Ajoutez un e-mail et un mot de passe pour pouvoir aussi vous connecter par e-mail.")}
-          </Text>
-          {step === 'code' ? (
-            <Text className="font-sans text-sm text-muted mt-1 text-center">
-              {t('Code envoyé au {phone}.', { phone: fullPhone })}
-            </Text>
-          ) : null}
+        />
+      }
+    >
+      {step === 'phone' ? (
+        <View className="items-center mt-6 mb-7">
+          <Ring value={72} size={150} stroke={10}>
+            {otpInfo?.channel === 'whatsapp' ? <WhatsAppIcon size={62} /> : <Smartphone color={tint} size={50} />}
+          </Ring>
         </View>
+      ) : null}
+      <BigTitle text={title} sub={intro} className="mt-2 mb-6" />
+      {step === 'code' ? (
+        <Text className="font-sans-semibold text-ink mb-4" style={{ fontSize: 15, marginTop: -12 }}>
+          {t('Code envoyé au {phone}.', { phone: fullPhone })}
+        </Text>
+      ) : null}
 
         {step === 'phone' ? (
           <>
             <PhoneField label={t('Numéro de téléphone')} onChange={setFullPhone} />
-            {errorMsg ? (
-              <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-                <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-              </View>
-            ) : null}
+            <ErrorNote>{errorMsg}</ErrorNote>
             <Button
               label={remaining > 0 ? t('Recevoir le code ({seconds} s)', { seconds: remaining }) : sendCodeLabel(otpInfo)}
               variant={variant}
               loading={sending}
               disabled={!phoneValid || remaining > 0}
               onPress={onSend}
+              arrow
             />
           </>
         ) : step === 'code' ? (
           <>
-            <Field
-              label={t('Code de confirmation')}
-              placeholder="123456"
-              keyboardType="number-pad"
-              maxLength={6}
-              value={code}
-              onChangeText={setCode}
-            />
-            {errorMsg ? (
-              <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-                <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-              </View>
-            ) : null}
-            <Button label={t('Se connecter')} variant={variant} loading={loading} disabled={code.length < 6} onPress={onVerify} />
+            <CodeField label={t('Code de confirmation')} value={code} onChange={setCode} />
+            <ErrorNote>{errorMsg}</ErrorNote>
+            <Button label={t('Se connecter')} variant={variant} loading={loading} disabled={code.length < 6} onPress={onVerify} arrow />
             <Pressable onPress={onSend} disabled={sending || remaining > 0} className="mt-4 items-center">
               <Text
                 className="font-sans-semibold text-sm"
@@ -393,11 +378,7 @@ export default function PhoneLogin() {
             ) : (
               <HealthConsentCheckbox checked={healthConsent} onChange={setHealthConsent} />
             )}
-            {errorMsg ? (
-              <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-                <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-              </View>
-            ) : null}
+            <ErrorNote>{errorMsg}</ErrorNote>
             <Button
               label={t('Enregistrer et continuer')}
               variant={variant}
@@ -412,6 +393,7 @@ export default function PhoneLogin() {
                 (isProvider ? !specialization.trim() || !licenseNumber.trim() : !dateOfBirth || !healthConsent)
               }
               onPress={onSaveIdentity}
+              arrow
             />
             <LegalNotice className="mt-3" />
           </>
@@ -424,26 +406,23 @@ export default function PhoneLogin() {
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="email"
+              icon={Mail}
               value={email}
               onChangeText={setEmail}
             />
             <PasswordField label={t('Mot de passe')} value={password} onChangeText={setPassword} />
             <PasswordField label={t('Confirmer le mot de passe')} value={confirmPassword} onChangeText={setConfirmPassword} />
-            {errorMsg ? (
-              <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-                <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-              </View>
-            ) : null}
+            <ErrorNote>{errorMsg}</ErrorNote>
             <Button
               label={t('Enregistrer et continuer')}
               variant={variant}
               loading={saving}
               disabled={!email.trim() || !password || !confirmPassword}
               onPress={onSaveCredentials}
+              arrow
             />
           </>
         )}
-      </KeyboardForm>
-    </SafeAreaView>
+    </Screen>
   );
 }

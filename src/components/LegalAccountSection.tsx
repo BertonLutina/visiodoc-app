@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert } from 'react-native';
 import { router } from 'expo-router';
-import { ChevronRight, Download, FileText, Shield, ShieldOff, Trash2 } from 'lucide-react-native';
+import { Download, FileText, Shield, ShieldOff, Trash2 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { ListGroup, ListRow, SectionHeader } from '@/components/layout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/i18n';
 import {
@@ -101,36 +102,23 @@ export function LegalAccountSection() {
 
   return (
     <>
-      <Text className="font-sans-bold text-ink text-lg mb-3 mt-4 ml-1">{t('Informations légales')}</Text>
-      <View className="bg-surface rounded-3xl border border-line overflow-hidden">
+      <SectionHeader title={t('Informations légales')} />
+      <ListGroup>
         {rows.map((r) => (
-          <Pressable
-            key={r.slug}
-            onPress={() => router.push(legalDocHref(r.slug))}
-            className="flex-row items-center px-4 py-4 border-b border-line"
-          >
-            <View className="w-10 h-10 rounded-2xl bg-sand items-center justify-center mr-3">
-              <r.icon color={colors.clay} size={18} />
-            </View>
-            <Text className="flex-1 text-ink font-sans-semibold">{t(r.label)}</Text>
-            <ChevronRight color={colors.muted} size={18} />
-          </Pressable>
+          <ListRow key={r.slug} icon={r.icon} title={t(r.label)} onPress={() => router.push(legalDocHref(r.slug))} />
         ))}
-        {actions.map((a, i) => (
-          <Pressable
+        {actions.map((a) => (
+          <ListRow
             key={a.key}
-            onPress={a.onPress}
+            icon={a.icon}
+            title={t(a.label)}
+            danger={a.danger}
             disabled={busy !== null}
-            className={`flex-row items-center px-4 py-4 ${i < actions.length - 1 ? 'border-b border-line' : ''}`}
-          >
-            <View className="w-10 h-10 rounded-2xl bg-sand items-center justify-center mr-3">
-              <a.icon color={a.danger ? colors.danger : colors.clay} size={18} />
-            </View>
-            <Text className={`flex-1 font-sans-semibold ${a.danger ? 'text-danger' : 'text-ink'}`}>{t(a.label)}</Text>
-            {busy === a.key ? <ActivityIndicator color={colors.muted} /> : null}
-          </Pressable>
+            onPress={a.onPress}
+            right={busy === a.key ? <ActivityIndicator color={colors.muted} /> : undefined}
+          />
         ))}
-      </View>
+      </ListGroup>
     </>
   );
 }

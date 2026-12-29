@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, ChevronRight, Coins, Globe, X } from 'lucide-react-native';
+import { Check, Coins, Globe, X } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { ListGroup, ListRow, SectionHeader } from '@/components/layout';
 import { getCountry } from '@/config/countries';
 import { useAuth } from '@/contexts/AuthContext';
 import { isTranslatedLanguage, languageOptions, useLanguage, useT } from '@/i18n';
@@ -33,31 +34,16 @@ export function PreferencesSection({ tone = 'primary' }: { tone?: 'primary' | 'a
 
   return (
     <>
-      <Text className="font-sans-bold text-ink text-lg mb-3 mt-4 ml-1">{t('Préférences')}</Text>
-      <View className="bg-surface rounded-3xl border border-line overflow-hidden">
-        <Pressable onPress={() => setOpen(true)} className="flex-row items-center px-4 py-4 border-b border-line">
-          <View className="w-10 h-10 rounded-2xl bg-sand items-center justify-center mr-3">
-            <Globe color={colors.clay} size={18} />
-          </View>
-          <Text className="flex-1 text-ink font-sans-semibold">{t('Langue')}</Text>
-          <Text className="font-sans-medium text-muted">{language}</Text>
-          <ChevronRight color={colors.muted} size={18} />
-        </Pressable>
-        <View className="flex-row items-center px-4 py-4">
-          <View className="w-10 h-10 rounded-2xl bg-sand items-center justify-center mr-3">
-            <Coins color={colors.clay} size={18} />
-          </View>
-          <Text className="flex-1 text-ink font-sans-semibold">{t('Devise')}</Text>
-          <Text className="font-sans-medium text-muted">
-            {country.currency.symbol} · {country.currency.code}
-          </Text>
-        </View>
-      </View>
+      <SectionHeader title={t('Préférences')} />
+      <ListGroup>
+        <ListRow icon={Globe} title={t('Langue')} value={language} onPress={() => setOpen(true)} />
+        <ListRow icon={Coins} title={t('Devise')} value={`${country.currency.symbol} · ${country.currency.code}`} />
+      </ListGroup>
 
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
           <View className="flex-row items-center justify-between px-5 pt-2 pb-3">
-            <Text className="font-serif-bold text-2xl text-ink">{t('Choisir une langue')}</Text>
+            <Text className="font-sans-extrabold text-2xl text-ink">{t('Choisir une langue')}</Text>
             <Pressable onPress={() => setOpen(false)} hitSlop={10} className="p-1">
               <X color={colors.ink} size={24} />
             </Pressable>

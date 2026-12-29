@@ -1,8 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, CheckCheck, ChevronLeft } from 'lucide-react-native';
+import { Bell, CheckCheck, FileText, Smartphone, Video } from 'lucide-react-native';
+import { EmptyState, IconButton, IconTile, Panel, Screen, TopBar } from '@/components/layout';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT, useLanguage } from '@/i18n';
@@ -87,34 +87,21 @@ export default function Inbox() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-3 pt-2 pb-3">
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel={t('Retour')}
-          className="w-11 h-11 items-center justify-center"
-        >
-          <ChevronLeft size={26} color={colors.ink} />
-        </Pressable>
-        <Text className="flex-1 font-serif-bold text-2xl text-ink" numberOfLines={1}>
-          {t('Notifications')}
-        </Text>
-      </View>
+    <Screen
+      tone={role}
+      scroll={false}
+      header={
+        <TopBar
+          title={t('Notifications')}
+          right={unread > 0 ? <IconButton icon={CheckCheck} label={t('Tout marquer comme lu')} onPress={onMarkAll} /> : undefined}
+        />
+      }
+    >
       {/* « Tout marquer comme lu » sous le titre, pour que « Notifications » tienne sur une ligne (retour de Chris, 19/11). */}
       {unread > 0 && (
-        <View className="flex-row justify-end px-3 -mt-2 mb-1">
-          <Pressable
-            onPress={onMarkAll}
-            accessibilityRole="button"
-            className="flex-row items-center px-3 h-11"
-          >
-            <CheckCheck size={18} color={accent} />
-            <Text className="font-sans-bold text-sm ml-1" style={{ color: accent }}>
-              {t('Tout marquer comme lu')}
-            </Text>
-          </Pressable>
-        </View>
+        <Pressable onPress={onMarkAll} accessibilityRole="button" className="self-end px-5 justify-center" style={{ minHeight: 40 }}>
+          <Text className="font-sans-bold" style={{ color: accent, fontSize: 14.5 }}>{t('Tout marquer comme lu')}</Text>
+        </Pressable>
       )}
 
       {loading ? (
@@ -125,38 +112,42 @@ export default function Inbox() {
         <FlatList
           data={items}
           keyExtractor={(n) => n.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, flexGrow: 1 }}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32, flexGrow: 1 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accent} colors={[accent]} />}
           ListEmptyComponent={
-            <View className="flex-1 items-center justify-center pt-24 px-6">
-              <Bell size={40} color={colors.muted} />
-              <Text className="font-sans-bold text-base text-ink mt-4 text-center">
-                {failed ? t('Impossible de charger tes notifications.') : t('Aucune notification pour le moment')}
-              </Text>
-              <Text className="font-sans text-sm text-muted mt-1 text-center">
-                {failed ? t('Tire vers le bas pour réessayer.') : t('Tes rappels et alertes apparaîtront ici.')}
-              </Text>
+            <View className="flex-1 justify-center">
+              <EmptyState
+                icon={Bell}
+                title={failed ? t('Impossible de charger tes notifications.') : t('Aucune notification pour le moment')}
+                text={failed ? t('Tire vers le bas pour réessayer.') : t('Tes rappels et alertes apparaîtront ici.')}
+              />
             </View>
           }
           renderItem={({ item: n }) => (
-            <Pressable
-              onPress={() => onOpen(n)}
-              accessibilityRole="button"
-              className={`flex-row rounded-2xl p-4 mb-3 border border-line ${n.read_at ? 'bg-white' : 'bg-primaryLight'}`}
-            >
-              <View
-                className="w-2.5 h-2.5 rounded-full mt-1.5 mr-3"
-                style={{ backgroundColor: n.read_at ? colors.line : accent }}
-              />
-              <View className="flex-1">
-                <Text className={`text-sm text-ink ${n.read_at ? 'font-sans-medium' : 'font-sans-bold'}`}>{n.title}</Text>
-                <Text className="font-sans text-sm text-muted mt-1">{n.message}</Text>
-                <Text className="font-sans text-xs text-muted mt-2">{when(n.created_at)}</Text>
+            <Panel onPress={() => onOpen(n)} className="flex-row mb-3" style={n.read_at ? { backgroundColor: 'rgba(255,255,255,0.7)' } : undefined}>
+              <IconTile icon={iconFor(n.type)} />
+              <View className="flex-1 ml-3">
+                <View className="flex-row items-start">
+                  <Text className={`flex-1 text-ink ${n.read_at ? 'font-sans-semibold' : 'font-sans-extrabold'}`} style={{ fontSize: 15.5, lineHeight: 20 }}>{n.title}</Text>
+                  {!n.read_at ? <View className="rounded-full ml-2 mt-1.5" style={{ width: 10, height: 10, backgroundColor: colors.accent }} /> : null}
+                </View>
+                <Text className="font-sans text-muted mt-1" style={{ fontSize: 14, lineHeight: 20 }}>{n.message}</Text>
+                <Text className="font-sans-medium text-xs text-muted mt-2">{when(n.created_at)}</Text>
               </View>
-            </Pressable>
+            </Panel>
           )}
         />
       )}
-    </SafeAreaView>
+    </Screen>
   );
+}
+
+/** Icône selon la famille de la notification ; la cloche pour un type inconnu. */
+function iconFor(type?: string | null) {
+  const k = (type ?? '').toLowerCase();
+  if (/pay|wallet|credit|subscription|abonn/.test(k)) return Smartphone;
+  if (/prescription|record|document|result/.test(k)) return FileText;
+  if (/consult|appoint|reminder|call|video/.test(k)) return Video;
+  return Bell;
 }

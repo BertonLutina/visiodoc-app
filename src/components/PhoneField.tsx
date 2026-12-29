@@ -4,6 +4,8 @@ import { FormTextInput } from '@/components/KeyboardForm';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronDown, Search, X, Check } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { FieldLabel, fieldBox } from '@/components/ui';
+import { useTone } from '@/components/layout';
 import { useT } from '@/i18n';
 import { filterByPrefix } from '@/services/geo';
 import { toE164 } from '@/utils/phone';
@@ -33,6 +35,7 @@ type Props = {
  */
 export function PhoneField({ label, initialValue, onChange, defaultDialCountry, hint, testID }: Props) {
   const t = useT();
+  const c = useTone();
   const initial = useMemo(() => {
     const split = initialValue ? splitE164(initialValue) : null;
     if (split) return { country: split.country, local: split.national };
@@ -60,15 +63,15 @@ export function PhoneField({ label, initialValue, onChange, defaultDialCountry, 
 
   return (
     <View className="mb-4" testID={testID}>
-      {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
+      {label ? <FieldLabel>{label}</FieldLabel> : null}
       <View className="flex-row items-center">
         <Pressable
           testID="phone-dial-button"
           onPress={() => setOpen(true)}
           accessibilityRole="button"
           accessibilityLabel={t('Indicatif : {name}. Appuyez pour changer.', { name: `${dial.name} ${dial.dialCode}` })}
-          className="flex-row items-center rounded-2xl px-3 py-3.5 bg-surface mr-2"
-          style={{ borderWidth: 1, borderColor: colors.line }}
+          className="flex-row items-center px-3.5 py-3 mr-2"
+          style={fieldBox}
         >
           <Text className="text-xl mr-2">{dial.flag}</Text>
           <Text className="text-base text-ink font-sans-medium mr-1">{dial.dialCode}</Text>
@@ -87,28 +90,28 @@ export function PhoneField({ label, initialValue, onChange, defaultDialCountry, 
             setLocal(v);
             emit(v, dial);
           }}
-          className="flex-1 rounded-2xl px-4 py-3.5 text-base text-ink bg-surface"
-          style={{ borderWidth: 1, borderColor: colors.line, fontFamily: 'Mulish_400Regular' }}
+          className="flex-1 px-4 py-3 text-base text-ink"
+          style={[fieldBox, { fontFamily: 'Mulish_500Medium' }]}
         />
       </View>
       {hint ? (
-        <Text className="font-sans text-xs text-muted mt-1.5">{hint}</Text>
+        <Text className="font-sans text-xs text-muted mt-1.5 ml-1.5">{hint}</Text>
       ) : full ? (
-        <Text className="font-sans text-xs text-muted mt-1.5">{t('Sera envoyé au {phone}', { phone: full })}</Text>
+        <Text className="font-sans text-xs text-muted mt-1.5 ml-1.5">{t('Sera envoyé au {phone}', { phone: full })}</Text>
       ) : null}
 
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
           <View className="flex-row items-center justify-between px-5 pt-2 pb-3">
-            <Text className="font-serif-bold text-2xl text-ink">{t('Choisir un indicatif')}</Text>
+            <Text className="font-sans-extrabold text-2xl text-ink">{t('Choisir un indicatif')}</Text>
             <Pressable onPress={() => setOpen(false)} hitSlop={10} className="p-1">
               <X color={colors.ink} size={24} />
             </Pressable>
           </View>
           <View className="px-5 pb-2">
             <View
-              className="flex-row items-center rounded-2xl px-4 bg-surface"
-              style={{ borderWidth: 1, borderColor: colors.line }}
+              className="flex-row items-center px-4"
+              style={fieldBox}
             >
               <Search color={colors.muted} size={18} />
               <TextInput
@@ -138,7 +141,7 @@ export function PhoneField({ label, initialValue, onChange, defaultDialCountry, 
                 <Text className="text-2xl mr-3">{item.flag}</Text>
                 <Text className="flex-1 text-base text-ink font-sans-medium">{item.name}</Text>
                 <Text className="font-sans text-sm text-muted mr-3">{item.dialCode}</Text>
-                {item.code === dial.code ? <Check color={colors.primary} size={20} strokeWidth={3} /> : null}
+                {item.code === dial.code ? <Check color={c.main} size={20} strokeWidth={3} /> : null}
               </Pressable>
             )}
           />

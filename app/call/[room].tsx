@@ -4,8 +4,11 @@ import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { ChevronLeft, PhoneOff } from 'lucide-react-native';
+import { ChevronLeft, PhoneOff, Video as VideoIcon } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { BigTitle, Ring } from '@/components/layout';
+import { Button } from '@/components/ui';
+import { BrandGlyph } from '@/components/BrandGlyph';
 import { useAsync } from '@/hooks/useAsync';
 import { useAuth } from '@/contexts/AuthContext';
 import { getCallSession } from '@/services/patientApi';
@@ -259,7 +262,7 @@ export default function VideoCall() {
   } else if (phase.kind === 'interrupted') message = t('La visioconférence a été interrompue. Réessaie.');
 
   return (
-    <View className="flex-1 bg-ink">
+    <View className="flex-1" style={{ backgroundColor: CALL_BG }}>
       {providerCtx ? (
         <CallOutcomeModal
           visible={outcomeOpen}
@@ -276,23 +279,30 @@ export default function VideoCall() {
       ) : null}
       <SafeAreaView className="flex-1" edges={['top', 'bottom']}>
         {/* En-tête */}
-        <View className="flex-row items-center justify-between px-3 py-1">
+        <View className="flex-row items-center justify-between px-4 py-2">
           <View className="flex-row items-center flex-1">
-            <Pressable onPress={close} className="p-1 mr-1" accessibilityRole="button" accessibilityLabel={t('Quitter')}>
-              <ChevronLeft color={colors.white} size={24} />
+            <Pressable
+              onPress={close}
+              className="items-center justify-center mr-3"
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)' }}
+              accessibilityRole="button"
+              accessibilityLabel={t('Quitter')}
+            >
+              <ChevronLeft color={colors.white} size={22} />
             </Pressable>
-            <Text className="text-white font-sans-bold flex-1" numberOfLines={1}>
-              {session?.doctorName ?? t('Consultation')}
+            <Text className="text-white font-sans-extrabold flex-1" style={{ fontSize: 16 }} numberOfLines={1}>
+              {phase.kind === 'ready' && session?.doctorName ? session.doctorName : t('Consultation')}
             </Text>
           </View>
           {phase.kind === 'ready' ? (
             <Pressable
               onPress={close}
-              className="w-9 h-9 rounded-full bg-red-500 items-center justify-center"
+              className="rounded-full items-center justify-center"
+              style={{ width: 44, height: 44, backgroundColor: '#C22020' }}
               accessibilityRole="button"
               accessibilityLabel={t('Quitter')}
             >
-              <PhoneOff color={colors.white} size={17} />
+              <PhoneOff color={colors.white} size={19} />
             </Pressable>
           ) : null}
         </View>
@@ -325,37 +335,37 @@ export default function VideoCall() {
               onHttpError={() => setPhase({ kind: 'failed', failure: unavailableFailure(t) })}
               onRenderProcessGone={() => setPhase({ kind: 'interrupted' })}
               onContentProcessDidTerminate={() => setPhase({ kind: 'interrupted' })}
-              style={{ flex: 1, backgroundColor: colors.ink }}
+              style={{ flex: 1, backgroundColor: CALL_BG }}
             />
           ) : phase.kind === 'loading' ? (
-            <View className="flex-1 items-center justify-center">
-              <ActivityIndicator color={colors.white} />
-              <Text className="text-white/70 font-sans mt-4">{t('Connexion à la salle…')}</Text>
+            <View className="flex-1 px-5 pb-5">
+              <View className="flex-1 items-center justify-center">
+                <Ring value={72} size={214} stroke={11} color="#82D6C2" track="rgba(255,255,255,0.12)">
+                  <View className="items-center justify-center" style={{ width: 168, height: 168, borderRadius: 84, backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                    <BrandGlyph size={84} color="#EAF7F3" cameraColor={CALL_BG} />
+                  </View>
+                </Ring>
+                {session?.doctorName ? <BigTitle center color={colors.white} text={session.doctorName} lightWords={2} size={28} className="mt-7" /> : null}
+                <View className="flex-row items-center mt-3">
+                  <ActivityIndicator color={colors.white} size="small" />
+                  <Text className="text-white/80 font-sans-medium ml-2.5" style={{ fontSize: 15 }}>{t('Connexion à la salle…')}</Text>
+                </View>
+              </View>
+              <Button label={t('Quitter')} variant="danger" icon={PhoneOff} onPress={close} />
             </View>
           ) : (
-            <View className="flex-1 items-center justify-center px-8">
-              <Text className="text-white font-sans text-center text-base">{message}</Text>
-              {phase.kind === 'permission' && phase.blocked ? (
-                <Pressable
-                  onPress={() => Linking.openSettings()}
-                  className="mt-6 rounded-full bg-white/15 px-6 py-3"
-                  accessibilityRole="button"
-                >
-                  <Text className="text-white font-sans-bold">{t('Ouvrir les réglages')}</Text>
-                </Pressable>
-              ) : null}
-              {canRetry ? (
-                <Pressable
-                  onPress={retry}
-                  className="mt-4 rounded-full bg-primary px-6 py-3"
-                  accessibilityRole="button"
-                >
-                  <Text className="text-white font-sans-bold">{t('Réessayer')}</Text>
-                </Pressable>
-              ) : null}
-              <Pressable onPress={close} className="mt-4 px-6 py-3" accessibilityRole="button">
-                <Text className="text-white/70 font-sans">{t('Quitter')}</Text>
-              </Pressable>
+            <View className="flex-1 px-5 pb-5">
+              <View className="flex-1 items-center justify-center px-3">
+                <Ring value={100} size={132} stroke={9} color="rgba(255,255,255,0.18)" track="transparent">
+                  <VideoIcon color={colors.white} size={46} />
+                </Ring>
+                <Text className="text-white font-sans-semibold text-center mt-7" style={{ fontSize: 17, lineHeight: 25 }}>{message}</Text>
+              </View>
+              <View style={{ gap: 10 }}>
+                {phase.kind === 'permission' && phase.blocked ? <Button label={t('Ouvrir les réglages')} variant="white" onPress={() => Linking.openSettings()} /> : null}
+                {canRetry ? <Button label={t('Réessayer')} onPress={retry} /> : null}
+                <Button label={t('Quitter')} variant="danger" onPress={close} />
+              </View>
             </View>
           )}
         </View>
@@ -363,6 +373,8 @@ export default function VideoCall() {
     </View>
   );
 }
+
+const CALL_BG = '#0B1F1A';
 
 const unavailableFailure = (t: (text: string) => string): VideoUnavailable => ({
   kind: 'unavailable',

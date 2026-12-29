@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Field } from '@/components/ui';
+import { useTone } from '@/components/layout';
 import { useAsync } from '@/hooks/useAsync';
 import {
   childErrorMessage,
@@ -40,6 +41,7 @@ export function ChildConsultationInfo({
 }) {
   const t = useT();
   const headline = useChildHeadline();
+  const c = useTone();
   const profileReq = useAsync(() => getChild(child.id), [child.id]);
   const measuresReq = useAsync(() => getLatestChildMeasurements(child.id), [child.id]);
   const [weight, setWeight] = useState('');
@@ -72,7 +74,7 @@ export function ChildConsultationInfo({
   };
 
   return (
-    <View className="mt-3 bg-sand rounded-2xl px-4 py-3">
+    <View className="mt-3 px-4 py-3.5" style={{ backgroundColor: c.soft, borderRadius: 22 }}>
       <Text className="font-sans-bold text-sm text-ink">{headline(child, parentName)}</Text>
 
       <Text className="font-sans text-xs text-muted mt-2">

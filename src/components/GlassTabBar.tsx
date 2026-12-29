@@ -1,15 +1,12 @@
 import React from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { colors } from '@/theme/colors';
+import { shadows } from '@/theme/tones';
 import { useT } from '@/i18n';
 
-/**
- * Tab bar « liquid glass » custom, dessinée en React Native → rendu IDENTIQUE
- * sur iOS et Android (contrairement à NativeTabs qui est natif par plateforme).
- */
+/** Barre d'onglets flottante (Android et web) : l'onglet actif est rempli de la couleur de l'espace. */
 export function GlassTabBar({
   state,
   descriptors,
@@ -21,24 +18,14 @@ export function GlassTabBar({
   const t = useT();
 
   return (
-    <BlurView
-      intensity={Platform.OS === 'android' ? 30 : 40}
-      tint="light"
-      style={{
-        paddingBottom: insets.bottom ? insets.bottom : 10,
-        paddingTop: 10,
-        paddingHorizontal: 8,
-        borderTopWidth: 1,
-        borderTopColor: 'rgba(17,17,17,0.06)',
-        backgroundColor: 'rgba(251,250,247,0.72)', // teinte cohérente même si le flou est faible (Android)
-      }}
-    >
-      <View style={{ flexDirection: 'row' }}>
+    // Flotte au-dessus du contenu : les écrans d'onglet laissent la place (voir `useTabBarSpace`).
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, bottom: (insets.bottom || 0) + 12 }}>
+      <View style={[{ flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.97)', borderRadius: 32, padding: 7 }, shadows.float]}>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label = t((options.title ?? route.name) as string);
           const focused = state.index === index;
-          const color = focused ? tint : colors.muted;
+          const color = focused ? colors.white : colors.muted;
 
           const onPress = () => {
             const event = emitter.emit({
@@ -59,33 +46,16 @@ export function GlassTabBar({
               accessibilityRole="button"
               accessibilityState={focused ? { selected: true } : {}}
               accessibilityLabel={label}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, minHeight: 56, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? tint : 'transparent' }}
             >
-              <View
-                style={{
-                  paddingHorizontal: 16,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  backgroundColor: focused ? tint + '1A' : 'transparent',
-                }}
-              >
-                {options.tabBarIcon?.({ focused, color, size: 23 })}
-              </View>
-              <Text
-                numberOfLines={1}
-                style={{
-                  color,
-                  fontFamily: focused ? 'Mulish_700Bold' : 'Mulish_600SemiBold',
-                  fontSize: 11,
-                  marginTop: 3,
-                }}
-              >
+              {options.tabBarIcon?.({ focused, color, size: 22 })}
+              <Text numberOfLines={1} style={{ color, fontFamily: 'Mulish_700Bold', fontSize: 11.5, marginTop: 3 }}>
                 {label}
               </Text>
             </Pressable>
           );
         })}
       </View>
-    </BlurView>
+    </View>
   );
 }

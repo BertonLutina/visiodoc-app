@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Phone } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
+import { Button } from '@/components/ui';
+import { IconTile, Panel } from '@/components/layout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/i18n';
 
@@ -19,21 +20,16 @@ export function PhoneInvite() {
   const { user } = useAuth();
   if (!needsPhoneInvite(user)) return null;
   return (
-    <View testID="phone-invite" className="bg-surface rounded-3xl border border-line px-4 py-4 mb-4 flex-row items-center">
-      <View className="w-10 h-10 rounded-2xl bg-primary-50 items-center justify-center mr-3">
-        <Phone color={colors.primary} size={18} />
-      </View>
-      <Text className="flex-1 font-sans text-sm text-ink mr-3">
-        {t('Ajoute ton numéro pour recevoir les rappels par SMS ou WhatsApp.')}
-      </Text>
-      <Pressable
-        testID="phone-invite-button"
-        onPress={() => router.push('/profile-edit')}
-        accessibilityRole="button"
-        className="px-3 py-2 rounded-full bg-primary"
-      >
-        <Text className="font-sans-bold text-xs text-white">{t('Ajouter mon numéro')}</Text>
-      </Pressable>
+    <View testID="phone-invite" className="mb-4">
+      <Panel>
+        <View className="flex-row items-center">
+          <IconTile icon={Phone} />
+          <Text className="flex-1 font-sans-medium text-ink ml-3" style={{ fontSize: 14, lineHeight: 20 }}>
+            {t('Ajoute ton numéro pour recevoir les rappels par SMS ou WhatsApp.')}
+          </Text>
+        </View>
+        <Button testID="phone-invite-button" label={t('Ajouter mon numéro')} variant="soft" small className="mt-3" onPress={() => router.push('/profile-edit')} />
+      </Panel>
     </View>
   );
 }

@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Plus } from 'lucide-react-native';
-import { Avatar, Button, Card } from '@/components/ui';
+import { Baby, ChevronRight, Plus } from 'lucide-react-native';
+import { Avatar, Button } from '@/components/ui';
+import { EmptyState, IconButton, Panel, Screen, TopBar } from '@/components/layout';
 import { colors } from '@/theme/colors';
 import { useAsync } from '@/hooks/useAsync';
 import {
@@ -38,71 +38,56 @@ export default function MyChildren() {
   const list = data ?? [];
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center justify-between px-5 pt-2 pb-2">
-        <View className="flex-row items-center">
-          <Pressable onPress={() => router.back()} className="p-1 mr-2">
-            <ChevronLeft color={colors.ink} size={26} />
-          </Pressable>
-          <Text className="font-sans-bold text-lg text-ink">{t('Mes enfants')}</Text>
-        </View>
-        <Pressable
-          onPress={() => router.push('/children/add')}
-          className="flex-row items-center bg-primary px-3.5 py-2 rounded-2xl"
-        >
-          <Plus color={colors.white} size={16} />
-          <Text className="font-sans-bold text-white text-sm ml-1">{t('Ajouter')}</Text>
-        </Pressable>
-      </View>
+    <Screen
+      header={<TopBar title={t('Mes enfants')} right={<IconButton icon={Plus} filled label={t('Ajouter un enfant')} onPress={() => router.push('/children/add')} />} />}
+      refreshing={refreshing}
+      onRefresh={refresh}
+    >
+      {error ? (
+        <Panel tint="warning" className="mb-4">
+          <Text className="font-sans-semibold text-sm text-center mb-3" style={{ color: '#8A3A0C' }}>{t('Erreur de chargement. Réessayez.')}</Text>
+          <Button label={t('Réessayer')} variant="outline" small onPress={reload} />
+        </Panel>
+      ) : null}
 
-      <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
-        }
-      >
-        {error ? (
-          <View className="bg-sand rounded-2xl px-4 py-4 items-center mb-4">
-            <Text className="font-sans-medium text-sm text-clay text-center mb-3">{t('Erreur de chargement. Réessayez.')}</Text>
-            <Button label={t('Réessayer')} variant="outline" onPress={reload} />
-          </View>
-        ) : null}
+      {!loading && !error && list.length === 0 ? (
+        <EmptyState icon={Baby} title={t("Aucun enfant enregistré pour l'instant.")}>
+          <Button label={t('Ajouter un enfant')} arrow onPress={() => router.push('/children/add')} />
+        </EmptyState>
+      ) : null}
 
-        {!loading && !error && list.length === 0 ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center">
-            <Text className="font-sans-semibold text-ink text-center mb-3">{t("Aucun enfant enregistré pour l'instant.")}</Text>
-            <Button label={t('Ajouter un enfant')} onPress={() => router.push('/children/add')} />
-          </View>
-        ) : null}
-
-        {list.map((c) => {
-          const age = calculateChildAge(c.dateOfBirth);
-          const m = c.measurements;
-          return (
-            <Pressable key={c.id} onPress={() => router.push(`/children/${c.id}`)}>
-            <Card className="mb-3">
-              <View className="flex-row items-center">
-                <Avatar initials={`${c.firstName.charAt(0)}${c.lastName.charAt(0)}`.toUpperCase() || '?'} size={44} tone="light" />
-                <View className="flex-1 ml-3.5">
-                  <Text className="font-sans-bold text-ink">
-                    {c.firstName} {c.lastName}
-                  </Text>
-                  <Text className="font-sans text-xs text-muted mt-0.5">
-                    {age !== null ? `${age} ${t('ans')}` : t('Âge inconnu')} · {genderLabel(c.gender)}
-                  </Text>
-                </View>
+      {list.map((c) => {
+        const age = calculateChildAge(c.dateOfBirth);
+        const m = c.measurements;
+        return (
+          <Panel key={c.id} className="mb-3" onPress={() => router.push(`/children/${c.id}`)}>
+            <View className="flex-row items-center">
+              <Avatar initials={`${c.firstName.charAt(0)}${c.lastName.charAt(0)}`.toUpperCase() || '?'} size={72} />
+              <View className="flex-1 mx-4">
+                <Text className="font-sans-extrabold text-ink" style={{ fontSize: 19 }}>
+                  {c.firstName} {c.lastName}
+                </Text>
+                <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 14 }}>
+                  {age !== null ? `${age} ${t('ans')}` : t('Âge inconnu')} · {genderLabel(c.gender)}
+                </Text>
               </View>
-              <Text className="font-sans text-sm text-muted mt-3">
-                {m?.weightKg != null ? `${m.weightKg} kg` : t('Poids inconnu')}
-                {' · '}
-                {m?.heightCm != null ? `${m.heightCm} cm` : t('Taille inconnue')}
-                {m?.measuredAt ? ` (${measurementAgeText(m.measuredAt)})` : ''}
-              </Text>
-            </Card>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </SafeAreaView>
+              <ChevronRight color={colors.faint} size={20} />
+            </View>
+            <View className="flex-row mt-4" style={{ gap: 10 }}>
+              {[
+                m?.weightKg != null ? `${m.weightKg} kg` : t('Poids inconnu'),
+                m?.heightCm != null ? `${m.heightCm} cm` : t('Taille inconnue'),
+              ].map((v) => (
+                <Panel key={v} tint="soft" style={{ flex: 1, borderRadius: 20, padding: 13 }}>
+                  <Text className="font-sans-extrabold text-ink" style={{ fontSize: 17 }}>{v}</Text>
+                </Panel>
+              ))}
+            </View>
+            {m?.measuredAt ? <Text className="font-sans text-xs text-muted mt-2.5">{measurementAgeText(m.measuredAt)}</Text> : null}
+          </Panel>
+        );
+      })}
+      {list.length > 0 ? <Button label={t('Ajouter un enfant')} variant="outline" icon={Plus} onPress={() => router.push('/children/add')} /> : null}
+    </Screen>
   );
 }

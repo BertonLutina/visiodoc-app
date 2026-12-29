@@ -3,6 +3,8 @@ import { Keyboard, Pressable, Text, View } from 'react-native';
 import { FormTextInput } from '@/components/KeyboardForm';
 import { Check, Plus } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { FieldLabel, fieldBox } from '@/components/ui';
+import { useTone } from '@/components/layout';
 import { useT } from '@/i18n';
 
 // Normalise : sans accents, minuscule, sans espaces superflus
@@ -29,6 +31,7 @@ export function Autocomplete({
 }: Props) {
   const [focused, setFocused] = useState(false);
   const t = useT();
+  const c = useTone();
 
   const q = norm(value);
   const exactMatch = useMemo(() => options.some((o) => norm(o) === q), [options, q]);
@@ -50,7 +53,7 @@ export function Autocomplete({
 
   return (
     <View className="mb-4">
-      {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
+      {label ? <FieldLabel>{label}</FieldLabel> : null}
       <FormTextInput
         value={value}
         onChangeText={onChangeText}
@@ -59,18 +62,14 @@ export function Autocomplete({
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
         autoCorrect={false}
-        className="rounded-2xl px-4 py-3.5 text-base text-ink bg-surface"
-        style={{
-          borderWidth: 1,
-          borderColor: showList ? colors.primary : colors.line,
-          fontFamily: 'Mulish_400Regular',
-        }}
+        className="px-4 py-3 text-base text-ink"
+        style={[fieldBox, { borderColor: showList ? c.main : 'transparent', fontFamily: 'Mulish_500Medium' }]}
       />
 
       {showList ? (
         <View
-          className="mt-2 rounded-2xl bg-surface overflow-hidden"
-          style={{ borderWidth: 1, borderColor: colors.line }}
+          className="mt-2 bg-surface overflow-hidden"
+          style={{ borderRadius: 20, borderWidth: 1, borderColor: colors.hairline }}
         >
           {/* Saisie libre si aucune correspondance exacte */}
           {!!value && !exactMatch ? (
@@ -78,8 +77,8 @@ export function Autocomplete({
               onPress={() => choose(value)}
               className="flex-row items-center px-4 py-3 border-b border-line"
             >
-              <Plus color={colors.primary} size={16} />
-              <Text className="font-sans-semibold text-primary ml-2" numberOfLines={1}>
+              <Plus color={c.main} size={16} />
+              <Text className="font-sans-semibold ml-2" style={{ color: c.main }} numberOfLines={1}>
                 {t('Utiliser « {value} »', { value })}
               </Text>
             </Pressable>
@@ -91,12 +90,12 @@ export function Autocomplete({
               <Pressable
                 key={s}
                 onPress={() => choose(s)}
-                className={`flex-row items-center px-4 py-3 ${i < suggestions.length - 1 ? 'border-b border-line' : ''}`}
+                className={`flex-row items-center px-4 py-3.5 ${i < suggestions.length - 1 ? 'border-b border-line' : ''}`}
               >
                 <Text className="flex-1 font-sans-medium text-ink" numberOfLines={1}>
                   {s}
                 </Text>
-                {active ? <Check color={colors.primary} size={18} strokeWidth={3} /> : null}
+                {active ? <Check color={c.main} size={18} strokeWidth={3} /> : null}
               </Pressable>
             );
           })}

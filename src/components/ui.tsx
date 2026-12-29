@@ -7,56 +7,57 @@ import {
   TextInputProps,
   View,
   ViewProps,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
-import { Check, AlertCircle, Eye, EyeOff } from 'lucide-react-native';
+import { AlertCircle, ArrowRight, Check, Eye, EyeOff, Star, type LucideIcon } from 'lucide-react-native';
 import { FormTextInput } from '@/components/KeyboardForm';
-import { colors } from '@/theme/colors';
+import { BigTitle, useTone } from '@/components/layout';
+import { colors, fonts } from '@/theme/colors';
+import { shadows } from '@/theme/tones';
 import { useT } from '@/i18n';
 
-/* ---------- ScreenTitle (serif éditorial — signature Bloom) ---------- */
+/* ---------- ScreenTitle (deux graisses : début fin, suite en gras) ---------- */
 export function ScreenTitle({
   children,
   className = '',
   center = false,
+  lightWords = 1,
 }: {
-  children: React.ReactNode;
+  children: string;
   className?: string;
   center?: boolean;
+  lightWords?: number;
 }) {
-  return (
-    <Text
-      className={`font-serif-bold text-ink ${center ? 'text-center' : ''} ${className}`}
-      style={{ fontSize: 30, lineHeight: 36, letterSpacing: -0.3 }}
-    >
-      {children}
-    </Text>
-  );
+  return <BigTitle text={children} center={center} lightWords={lightWords} size={32} className={className} />;
 }
 
 /* ---------- Eyebrow (petit tag pill) ---------- */
 export function Eyebrow({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  const c = useTone();
   return (
-    <View className={`self-start rounded-full bg-primary-50 px-3 py-1 ${className}`}>
-      <Text className="font-sans-bold text-primary-700 text-xs tracking-wide">{children}</Text>
+    <View className={`self-start rounded-full px-3 py-1.5 ${className}`} style={{ backgroundColor: c.soft }}>
+      <Text className="font-sans-extrabold text-xs" style={{ color: c.main }}>{children}</Text>
     </View>
   );
 }
 
 /* ---------- Card ---------- */
-export function Card({ className = '', children, ...rest }: ViewProps & { className?: string }) {
+export function Card({ className = '', children, style, ...rest }: ViewProps & { className?: string }) {
   return (
-    <View
-      className={`bg-surface rounded-3xl border border-line p-4 ${className}`}
-      style={{
-        shadowColor: '#3B3327',
-        shadowOpacity: 0.05,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 1,
-      }}
-      {...rest}
-    >
+    <View className={`bg-surface p-4 ${className}`} style={[{ borderRadius: 26 }, shadows.card, style]} {...rest}>
       {children}
+    </View>
+  );
+}
+
+/* ---------- Message d'erreur ---------- */
+export function ErrorNote({ children, className = 'mb-3' }: { children?: React.ReactNode; className?: string }) {
+  if (!children) return null;
+  return (
+    <View className={`flex-row items-center px-4 py-3 ${className}`} style={{ backgroundColor: '#FDECEC', borderRadius: 20 }} accessibilityRole="alert">
+      <AlertCircle color={colors.danger} size={18} />
+      <Text className="flex-1 ml-2.5 font-sans-semibold text-sm" style={{ color: '#B42318' }}>{children}</Text>
     </View>
   );
 }
@@ -65,10 +66,17 @@ export function Card({ className = '', children, ...rest }: ViewProps & { classN
 type ButtonProps = {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'accent' | 'soft' | 'outline' | 'ghost';
+  /** primary et accent prennent la couleur de l'espace (vert patient, orange praticien). */
+  variant?: 'primary' | 'accent' | 'soft' | 'outline' | 'ghost' | 'danger' | 'white';
   loading?: boolean;
   disabled?: boolean;
   className?: string;
+  icon?: LucideIcon;
+  /** Pastille avec flèche : l'action principale de l'écran. */
+  arrow?: boolean;
+  small?: boolean;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
 };
 
 export function Button({
@@ -78,57 +86,91 @@ export function Button({
   loading = false,
   disabled = false,
   className = '',
+  icon: Icon,
+  arrow = false,
+  small = false,
+  style,
+  testID,
 }: ButtonProps) {
-  const base = 'rounded-2xl py-4 px-5 items-center justify-center flex-row';
-  const styles = {
-    primary: 'bg-primary',
-    accent: 'bg-accent',
-    soft: 'bg-soft',
-    outline: 'border border-line bg-transparent',
-    ghost: 'bg-transparent',
+  const c = useTone();
+  const skin = {
+    primary: { bg: c.main, fg: colors.white },
+    accent: { bg: c.main, fg: colors.white },
+    soft: { bg: c.soft, fg: c.main },
+    outline: { bg: colors.white, fg: c.main },
+    ghost: { bg: 'transparent', fg: colors.body },
+    danger: { bg: colors.white, fg: '#C22020' },
+    white: { bg: colors.white, fg: c.main },
   }[variant];
-  const textStyle = {
-    primary: 'text-white',
-    accent: 'text-white',
-    soft: 'text-white',
-    outline: 'text-ink',
-    ghost: 'text-primary',
-  }[variant];
-  const spinner = variant === 'outline' || variant === 'ghost' ? colors.primary : colors.white;
 
   return (
     <Pressable
+      testID={testID}
       onPress={onPress}
       disabled={disabled || loading}
-      className={`${base} ${styles} ${disabled ? 'opacity-50' : ''} ${className}`}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      className={`flex-row items-center justify-center ${className}`}
+      style={[
+        {
+          minHeight: small ? 46 : 58,
+          borderRadius: 999,
+          backgroundColor: skin.bg,
+          paddingVertical: 8,
+          paddingLeft: arrow ? 60 : small ? 14 : 20,
+          paddingRight: arrow ? 60 : small ? 14 : 20,
+          borderWidth: variant === 'outline' ? 1.5 : 0,
+          borderColor: c.outline,
+          opacity: disabled ? 0.5 : 1,
+        },
+        variant === 'danger' ? shadows.soft : null,
+        style,
+      ]}
       android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
     >
       {loading ? (
-        <ActivityIndicator color={spinner} />
+        <ActivityIndicator color={skin.fg} />
       ) : (
-        <Text className={`font-sans-bold text-base ${textStyle}`}>{label}</Text>
+        <>
+          {Icon ? <Icon color={skin.fg} size={small ? 17 : 20} /> : null}
+          <Text
+            className="font-sans-extrabold text-center"
+            style={{ color: skin.fg, fontSize: small ? 14.5 : 16.5, marginLeft: Icon ? 9 : 0, flexShrink: 1 }}
+          >
+            {label}
+          </Text>
+          {arrow ? (
+            <View
+              style={{ position: 'absolute', right: 7, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <ArrowRight color={c.main} size={20} />
+            </View>
+          ) : null}
+        </>
       )}
     </Pressable>
   );
 }
 
-/* ---------- Avatar (initiales) ---------- */
+/* ---------- Avatar (photo, sinon initiales) ---------- */
 export function Avatar({
   initials,
-  size = 48,
+  size = 52,
   tone = 'primary',
   uri,
 }: {
   initials: string;
   size?: number;
+  /** clay : praticien ; light / primary : couleur de l'espace. */
   tone?: 'primary' | 'light' | 'clay';
   /** Photo de profil ; sans elle (ou si elle ne charge pas), les initiales s'affichent. */
   uri?: string | null;
 }) {
+  const c = useTone();
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => setFailed(false), [uri]);
-  const bg = tone === 'primary' ? colors.primary : tone === 'clay' ? colors.clay : colors.primaryLight;
-  const fg = tone === 'light' ? colors.primaryDark : colors.white;
+  const bg = tone === 'clay' ? colors.accentLight : c.soft;
+  const fg = tone === 'clay' ? colors.accent : c.main;
   if (uri && !failed) {
     return (
       <Image
@@ -144,28 +186,43 @@ export function Avatar({
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg }}
       className="items-center justify-center"
     >
-      <Text style={{ color: fg, fontSize: size * 0.36, fontFamily: 'Mulish_700Bold' }}>{initials}</Text>
+      <Text style={{ color: fg, fontSize: size * 0.34, fontFamily: fonts.sansExtrabold }}>{initials}</Text>
     </View>
   );
 }
 
 /* ---------- Badge ---------- */
-const badgeTones: Record<string, string> = {
-  green: 'bg-primary-50 text-primary-700',
-  amber: 'bg-sand text-clay',
-  clay: 'bg-sand text-clay',
-  slate: 'bg-line text-muted',
-  red: 'bg-red-50 text-danger',
+const badgeTones: Record<string, [string, string]> = {
+  green: ['#E1F5EE', '#0F6E56'],
+  amber: ['#FFF1DA', '#8A4B08'],
+  clay: ['#FFF0E4', '#9A3412'],
+  slate: ['#EDF1EF', '#4B5A55'],
+  red: ['#FDE7E7', '#B42318'],
 };
 
 export function Badge({ label, tone = 'green' }: { label: string; tone?: keyof typeof badgeTones }) {
-  const [bg, text] = badgeTones[tone].split(' ');
+  const [bg, fg] = badgeTones[tone];
   return (
-    <View className={`px-2.5 py-1 rounded-full ${bg}`}>
-      <Text className={`text-xs font-sans-bold ${text}`}>{label}</Text>
+    <View className="rounded-full self-start" style={{ backgroundColor: bg, paddingHorizontal: 11, paddingVertical: 5 }}>
+      <Text className="font-sans-extrabold" style={{ color: fg, fontSize: 12 }}>{label}</Text>
     </View>
   );
 }
+
+/* ---------- Libellé de champ ---------- */
+export function FieldLabel({ children }: { children: React.ReactNode }) {
+  return <Text className="font-sans-bold text-ink mb-2 ml-1.5" style={{ fontSize: 14 }}>{children}</Text>;
+}
+
+/** Habillage commun des champs (texte, date, liste, téléphone). */
+export const fieldBox = {
+  minHeight: 56,
+  borderRadius: 20,
+  borderWidth: 1.5,
+  borderColor: 'transparent',
+  backgroundColor: colors.white,
+  ...shadows.soft,
+} as const;
 
 /* ---------- Field (input avec label + validation) ---------- */
 export function Field({
@@ -176,34 +233,43 @@ export function Field({
   secureTextEntry,
   className = '',
   style,
+  icon: Icon,
   ...rest
-}: TextInputProps & { label?: string; error?: string; valid?: boolean; hint?: string; className?: string }) {
-  const borderColor = error ? colors.danger : colors.line;
+}: TextInputProps & { label?: string; error?: string; valid?: boolean; hint?: string; className?: string; icon?: LucideIcon }) {
   const isPassword = !!secureTextEntry;
   const [show, setShow] = React.useState(false);
   const t = useT();
   const hasTrailing = isPassword || valid || (!!error && !isPassword);
   const multiline = !!rest.multiline;
   return (
-    <View className={`mb-4 ${className}`}>
-      {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
+    <View className={`mb-4 ${className}`} style={{ minWidth: 0 }}>
+      {label ? <FieldLabel>{label}</FieldLabel> : null}
       <View className={`flex-row ${multiline ? 'items-start' : 'items-center'}`}>
         <FormTextInput
           placeholderTextColor={colors.muted}
           secureTextEntry={isPassword ? !show : undefined}
-          className="flex-1 rounded-2xl px-4 py-3.5 text-base text-ink bg-surface"
+          className="flex-1 text-ink"
           style={[
+            fieldBox,
             {
-              borderWidth: 1,
-              borderColor,
-              fontFamily: 'Mulish_400Regular',
-              paddingRight: hasTrailing ? 48 : undefined,
+              minWidth: 0,
+              borderColor: error ? colors.danger : 'transparent',
+              fontFamily: fonts.sansMedium,
+              fontSize: 16,
+              paddingVertical: 14,
+              paddingLeft: Icon ? 47 : 17,
+              paddingRight: hasTrailing ? 48 : 17,
             },
-            multiline ? { minHeight: 120, paddingTop: 14 } : null,
+            multiline ? { minHeight: 120, paddingTop: 16 } : null,
             style,
           ]}
           {...rest}
         />
+        {Icon ? (
+          <View pointerEvents="none" className="absolute" style={{ left: 16, top: multiline ? 18 : undefined }}>
+            <Icon color={colors.muted} size={20} />
+          </View>
+        ) : null}
         {isPassword ? (
           <Pressable
             onPress={() => setShow((s) => !s)}
@@ -231,20 +297,30 @@ export function Field({
         ) : null}
       </View>
       {error ? (
-        <Text className="text-xs font-sans-medium text-danger mt-1.5">{error}</Text>
+        <Text className="text-xs font-sans-semibold text-danger mt-1.5 ml-1.5">{error}</Text>
       ) : hint ? (
-        <Text className="text-xs font-sans text-muted mt-1.5">{hint}</Text>
+        <Text className="text-xs font-sans text-muted mt-1.5 ml-1.5">{hint}</Text>
       ) : null}
     </View>
   );
 }
 
-/* ---------- SectionTitle (sous-titre sans gras — style Bloom) ---------- */
+/* ---------- SectionTitle ---------- */
 export function SectionTitle({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <Text className={`font-sans-bold text-ink text-lg mb-3 mt-2 ${className}`}>{children}</Text>;
+  return <Text className={`font-sans-extrabold text-ink mb-3 mt-3 ${className}`} style={{ fontSize: 18 }}>{children}</Text>;
 }
 
-/* ---------- Stars ---------- */
+/* ---------- Note ---------- */
+export function Rating({ value, size = 14.5, suffix }: { value: number; size?: number; suffix?: string }) {
+  return (
+    <View className="flex-row items-center" accessible accessibilityLabel={`${value.toFixed(1)} / 5`}>
+      <Star color={colors.star} fill={colors.star} size={size + 1} />
+      <Text className="font-sans-bold text-ink ml-1" style={{ fontSize: size }}>{value.toFixed(1)}</Text>
+      {suffix ? <Text className="font-sans text-muted ml-1" style={{ fontSize: size }}>{suffix}</Text> : null}
+    </View>
+  );
+}
+
 export function Stars({ rating }: { rating: number }) {
   return (
     <Text style={{ color: colors.star }} className="text-sm font-sans-semibold">

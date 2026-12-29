@@ -5,6 +5,8 @@ import { ChevronDown, Search, X, Check } from 'lucide-react-native';
 import { type AfricanCountry } from '@/config/africanCountries';
 import { useActiveCountries } from '@/hooks/useActiveCountries';
 import { colors } from '@/theme/colors';
+import { FieldLabel, fieldBox } from '@/components/ui';
+import { useTone } from '@/components/layout';
 import { useT } from '@/i18n';
 import { filterByPrefix } from '@/services/geo';
 import { countryFullName } from '@/utils/countryName';
@@ -20,6 +22,7 @@ export function CountryPicker({ label, value, onSelect }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const t = useT();
+  const tone = useTone();
   const countries = useActiveCountries();
   const selected: AfricanCountry | undefined = countries.find((c) => c.code === value) ?? countries[0];
 
@@ -42,10 +45,10 @@ export function CountryPicker({ label, value, onSelect }: Props) {
   if (countries.length <= 1) {
     return (
       <View className="mb-4" testID="country-readonly">
-        {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
+        {label ? <FieldLabel>{label}</FieldLabel> : null}
         <View
-          className="flex-row items-center rounded-2xl px-4 py-3.5 bg-surface"
-          style={{ borderWidth: 1, borderColor: colors.line, opacity: 0.6 }}
+          className="flex-row items-center px-4 py-3"
+          style={[fieldBox, { opacity: 0.6 }]}
           accessible
           accessibilityState={{ disabled: true }}
           accessibilityLabel={`${label ? `${label} : ` : ''}${selectedName}`}
@@ -61,13 +64,13 @@ export function CountryPicker({ label, value, onSelect }: Props) {
 
   return (
     <View className="mb-4">
-      {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
+      {label ? <FieldLabel>{label}</FieldLabel> : null}
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={t('Pays : {name}. Appuyez pour changer.', { name: selectedName })}
-        className="flex-row items-center rounded-2xl px-4 py-3.5 bg-surface"
-        style={{ borderWidth: 1, borderColor: colors.line }}
+        className="flex-row items-center px-4 py-3"
+        style={fieldBox}
       >
         <Text className="text-xl mr-3">{selected.flag}</Text>
         <Text className="flex-1 text-base text-ink font-sans-medium" testID="country-selector-name">
@@ -85,7 +88,7 @@ export function CountryPicker({ label, value, onSelect }: Props) {
         <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
           {/* Header */}
           <View className="flex-row items-center justify-between px-5 pt-2 pb-3">
-            <Text className="font-serif-bold text-2xl text-ink">{t('Choisir un pays')}</Text>
+            <Text className="font-sans-extrabold text-2xl text-ink">{t('Choisir un pays')}</Text>
             <Pressable onPress={() => setOpen(false)} hitSlop={10} className="p-1">
               <X color={colors.ink} size={24} />
             </Pressable>
@@ -95,8 +98,8 @@ export function CountryPicker({ label, value, onSelect }: Props) {
           {searchable ? (
           <View className="px-5 pb-2">
             <View
-              className="flex-row items-center rounded-2xl px-4 bg-surface"
-              style={{ borderWidth: 1, borderColor: colors.line }}
+              className="flex-row items-center px-4"
+              style={fieldBox}
             >
               <Search color={colors.muted} size={18} />
               <TextInput
@@ -130,7 +133,7 @@ export function CountryPicker({ label, value, onSelect }: Props) {
                   <Text className="text-2xl mr-3">{item.flag}</Text>
                   <Text className="flex-1 text-base text-ink font-sans-medium">{item.name}</Text>
                   <Text className="font-sans text-sm text-muted mr-3">{item.dialCode}</Text>
-                  {active ? <Check color={colors.primary} size={20} strokeWidth={3} /> : null}
+                  {active ? <Check color={tone.main} size={20} strokeWidth={3} /> : null}
                 </Pressable>
               );
             }}

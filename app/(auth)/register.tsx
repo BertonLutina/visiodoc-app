@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
+import { Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Field, ScreenTitle } from '@/components/ui';
+import { Mail, MailCheck } from 'lucide-react-native';
+import { Button, ErrorNote, Field } from '@/components/ui';
+import { BackButton, BigTitle, Ring, Screen } from '@/components/layout';
+import { colors } from '@/theme/colors';
 import { CountryPicker } from '@/components/CountryPicker';
 import { PhoneField } from '@/components/PhoneField';
 import { CityCommuneFields } from '@/components/CityCommuneFields';
@@ -87,19 +88,17 @@ export default function RegisterPatient() {
 
   if (sent) {
     return (
-      <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          <View className="items-center mb-7 mt-2">
-            <View className="mb-4"><BrandLogo size={48} withWordmark /></View>
-            <ScreenTitle center>{t('Vérifie ta boîte e-mail')}</ScreenTitle>
-            <Text className="font-sans text-base text-muted mt-3 text-center">
-              {t('Nous avons envoyé un lien de confirmation à')}
-            </Text>
-            <Text className="font-sans-bold text-base text-ink mt-1 text-center">{sent.email}</Text>
-            <Text className="font-sans text-base text-muted mt-3 text-center">
-              {t("Clique sur le lien reçu par e-mail, puis reviens dans l'application pour te connecter.")}
-            </Text>
-          </View>
+      <Screen header={<BrandLogo size={36} withWordmark />}>
+        <View className="items-center mt-8 mb-7">
+          <Ring value={100} size={150} stroke={10}>
+            <MailCheck color={colors.primary} size={50} />
+          </Ring>
+        </View>
+        <BigTitle text={t('Vérifie ta boîte e-mail')} sub={t('Nous avons envoyé un lien de confirmation à')} className="mb-1" />
+        <Text className="font-sans-extrabold text-ink" style={{ fontSize: 17 }}>{sent.email}</Text>
+        <Text className="font-sans text-muted mt-3 mb-6" style={{ fontSize: 15, lineHeight: 22 }}>
+          {t("Clique sur le lien reçu par e-mail, puis reviens dans l'application pour te connecter.")}
+        </Text>
 
           <ResendConfirmation email={sent.email} initialSentAt={sent.at} />
 
@@ -108,22 +107,18 @@ export default function RegisterPatient() {
             className="mt-3"
             onPress={() => router.replace('/(auth)/login')}
           />
-        </ScrollView>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        <View className="items-center mb-7 mt-2">
-          <View className="mb-4"><BrandLogo size={48} withWordmark /></View>
-          <ScreenTitle center>{t('Créons votre compte')}</ScreenTitle>
-          <Text className="font-sans text-base text-muted mt-2">{t('Quelques détails pour commencer')}</Text>
-        </View>
+    <Screen form header={<View className="flex-row"><BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} /></View>}>
+      <BigTitle text={t('Créons votre compte')} sub={t('Quelques détails pour commencer')} className="mt-2 mb-6" />
 
-        <Field label={t('Prénom')} placeholder="Marie" value={form.firstName} onChangeText={set('firstName')} />
-        <Field label={t('Nom')} placeholder="Konaté" value={form.lastName} onChangeText={set('lastName')} />
+        <View className="flex-row" style={{ gap: 12 }}>
+          <Field className="flex-1" label={t('Prénom')} placeholder="Marie" value={form.firstName} onChangeText={set('firstName')} />
+          <Field className="flex-1" label={t('Nom')} placeholder="Konaté" value={form.lastName} onChangeText={set('lastName')} />
+        </View>
         {usesPostnom ? (
           <Field label={t('Post-nom')} placeholder="Mbala" value={form.postNom} onChangeText={set('postNom')} />
         ) : null}
@@ -134,6 +129,7 @@ export default function RegisterPatient() {
           keyboardType="email-address"
           value={form.email}
           onChangeText={set('email')}
+          icon={Mail}
         />
         <PhoneField label={t('Téléphone (facultatif)')} onChange={set('phone')} />
         <GenderField value={gender} onChange={setGender} />
@@ -157,11 +153,7 @@ export default function RegisterPatient() {
 
         <HealthConsentCheckbox checked={healthConsent} onChange={setHealthConsent} />
 
-        {errorMsg ? (
-          <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-            <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-          </View>
-        ) : null}
+        <ErrorNote>{errorMsg}</ErrorNote>
 
         <Button
           label={t('Créer mon compte')}
@@ -175,6 +167,7 @@ export default function RegisterPatient() {
             !healthConsent
           }
           onPress={onSubmit}
+          arrow
           className="mt-2"
         />
         <LegalNotice className="mt-3" />
@@ -185,7 +178,6 @@ export default function RegisterPatient() {
             {t('Se connecter')}
           </Link>
         </View>
-      </KeyboardForm>
-    </SafeAreaView>
+    </Screen>
   );
 }

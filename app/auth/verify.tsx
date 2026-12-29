@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MailCheck, XCircle } from 'lucide-react-native';
-import { Button, ScreenTitle } from '@/components/ui';
+import { XCircle } from 'lucide-react-native';
+import { Button } from '@/components/ui';
+import { BigTitle, Ring, Screen } from '@/components/layout';
+import { BrandGlyph } from '@/components/BrandGlyph';
 import { colors } from '@/theme/colors';
 import { MagicLinkError, magicLinkErrorMessage, parseMagicLinkToken } from '@/services/magicLink';
 import { providerHomeHref } from '@/services/accessPolicy';
@@ -57,37 +58,24 @@ export default function VerifyMagicLink() {
   }, [parsed, initializing]);
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <View className="flex-1 items-center justify-center px-6">
-        {error ? (
-          <>
-            <View className="w-14 h-14 rounded-3xl items-center justify-center mb-4 bg-red-50">
-              <XCircle color={colors.danger} size={28} />
-            </View>
-            <ScreenTitle center>{t('Erreur de connexion')}</ScreenTitle>
-            <Text className="font-sans text-base text-muted mt-2 mb-6 text-center">{error}</Text>
-            <View className="self-stretch">
-              <Button label={t('Demander un nouveau lien')} onPress={() => router.replace('/(auth)/magic-link')} />
-              <Button
-                label={t('Retour à la connexion')}
-                variant="outline"
-                onPress={() => router.replace('/(auth)/login')}
-              />
-            </View>
-          </>
-        ) : (
-          <>
-            <View className="w-14 h-14 rounded-3xl items-center justify-center mb-4 bg-primary-50">
-              <MailCheck color={colors.primary} size={28} />
-            </View>
-            <ScreenTitle center>{t('Vérification en cours…')}</ScreenTitle>
-            <Text className="font-sans text-base text-muted mt-2 mb-6 text-center">
-              {t('Un instant, nous vérifions votre lien de connexion.')}
-            </Text>
-            <ActivityIndicator color={colors.primary} />
-          </>
-        )}
+    <Screen contentStyle={{ justifyContent: 'center' }}>
+      <View className="items-center mb-8">
+        <Ring value={error ? 100 : 68} size={190} stroke={12} color={error ? colors.danger : undefined} track={error ? '#FDECEC' : undefined}>
+          {error ? <XCircle color={colors.danger} size={64} /> : <BrandGlyph size={76} color={colors.primary} cameraColor={colors.white} />}
+        </Ring>
       </View>
-    </SafeAreaView>
+      {error ? (
+        <>
+          <BigTitle center text={t('Erreur de connexion')} sub={error} size={30} className="mb-7" />
+          <Button label={t('Demander un nouveau lien')} arrow onPress={() => router.replace('/(auth)/magic-link')} />
+          <Button label={t('Retour à la connexion')} variant="ghost" className="mt-2" onPress={() => router.replace('/(auth)/login')} />
+        </>
+      ) : (
+        <>
+          <BigTitle center text={t('Vérification en cours…')} sub={t('Un instant, nous vérifions votre lien de connexion.')} size={30} className="mb-6" />
+          <ActivityIndicator color={colors.primary} />
+        </>
+      )}
+    </Screen>
   );
 }

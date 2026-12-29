@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, View } from 'react-native';
 import { Fingerprint, ScanFace } from 'lucide-react-native';
 import { Button } from '@/components/ui';
 import { colors } from '@/theme/colors';
+import { BigTitle, Ring, Screen } from '@/components/layout';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useAuth } from '@/contexts/AuthContext';
 import { authErrorMessage } from '@/utils/authError';
@@ -36,25 +36,26 @@ export function BiometricLock() {
   }, [tryUnlock]);
 
   return (
-    <SafeAreaView className="flex-1 bg-bg px-6">
-      <View className="flex-1 items-center justify-center">
-        <View className="mb-10"><BrandLogo size={48} withWordmark /></View>
-        <View className="w-20 h-20 rounded-3xl bg-primary-50 items-center justify-center mb-6">
-          <Icon color={colors.primary} size={40} />
-        </View>
-        <Text className="font-serif-bold text-2xl text-ink text-center">
-          {lockedFirstName ? t('Bonjour {name}', { name: lockedFirstName }) : t('Bon retour')}
-        </Text>
-        <Text className="font-sans text-muted text-center mt-2">
-          {t('Déverrouillez VisioDoc pour accéder à votre espace.')}
-        </Text>
+    <Screen
+      header={<BrandLogo size={36} withWordmark />}
+      contentStyle={{ justifyContent: 'center' }}
+      footer={
+        <>
+          <Button label={t('Déverrouiller avec {method}', { method: biometricLabel })} onPress={tryUnlock} loading={busy} />
+          <Button label={t('Se déconnecter')} variant="ghost" onPress={logout} />
+        </>
+      }
+    >
+      <View className="items-center mb-7">
+        <Ring value={72} size={170} stroke={11}>
+          <Icon color={colors.primary} size={62} />
+        </Ring>
       </View>
-      <View className="pb-6">
-        <Button label={t('Déverrouiller avec {method}', { method: biometricLabel })} onPress={tryUnlock} loading={busy} />
-        <Pressable onPress={logout} className="py-4 items-center">
-          <Text className="font-sans-bold text-muted">{t('Se déconnecter')}</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+      <BigTitle
+        center
+        text={lockedFirstName ? t('Bonjour {name}', { name: lockedFirstName }) : t('Bon retour')}
+        sub={t('Déverrouillez VisioDoc pour accéder à votre espace.')}
+      />
+    </Screen>
   );
 }

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Pressable, Switch, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ChevronLeft, Clock, Plus, Trash2, X } from 'lucide-react-native';
-import { Button } from '@/components/ui';
+import { CalendarDays, CalendarRange, Clock, Coffee } from 'lucide-react-native';
+import { Button, ErrorNote } from '@/components/ui';
+import { Chips, Panel, Screen, SectionHeader, Sheet, TopBar } from '@/components/layout';
+import { AddLink, PickBox, TrashButton } from '@/components/PickBox';
+import { SlotGrid } from '@/components/SlotGrid';
 import { AvailabilityTabs } from '@/components/AvailabilityTabs';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { colors } from '@/theme/colors';
@@ -389,333 +390,187 @@ export default function Availability() {
 
   const pickingRange = picking ? days[picking.day]?.ranges[picking.range] : null;
 
+  const timeOptions = (picking?.which === 'pause' && pickingRange
+    ? pauseTimeOptions(pickingRange)
+    : TIME_OPTIONS.filter((opt) => !picking || !pickingRange || picking.which !== 'end' || toMinutes(opt) > toMinutes(pickingRange.start)));
+  const pickedTime = !pickingRange
+    ? undefined
+    : picking?.which === 'start'
+      ? pickingRange.start
+      : picking?.which === 'end'
+        ? pickingRange.end
+        : pickingRange.pause?.start;
+
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Mes disponibilités')}</Text>
-      </View>
+    <Screen tone="provider" header={<TopBar title={t('Mes disponibilités')} />}>
+      <AvailabilityTabs active="weekly" />
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 32 }}>
-        <AvailabilityTabs active="weekly" />
+      <Text className="font-sans text-muted mb-5" style={{ fontSize: 14.5, lineHeight: 21 }}>
+        {t('Définissez la période, puis les horaires de chaque jour. Indiquez l\'heure et la durée de pause dans chaque plage.')}
+      </Text>
 
-        <Text className="font-sans text-sm text-muted mb-5 leading-5">
-          {t('Définissez la période, puis les horaires de chaque jour. Indiquez l\'heure et la durée de pause dans chaque plage.')}
-        </Text>
-
-        <View className="flex-row items-center justify-between mb-3">
-          <Text className="font-sans-bold text-ink">{calendarView ? t('Calendrier') : t('Période')}</Text>
-          <View className="flex-row items-center">
-            <Text className={`font-sans-bold text-xs ${calendarView ? 'text-muted' : 'text-accent'}`}>{t('Période')}</Text>
-            <Switch
-              value={calendarView}
-              onValueChange={onToggleCalendarView}
-              trackColor={{ false: colors.line, true: colors.accent }}
-              thumbColor={colors.white}
-              ios_backgroundColor={colors.line}
-              style={{ marginHorizontal: 8, transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }] }}
+      <Chips
+        items={[
+          { key: 'fields', label: t('Période'), icon: CalendarRange },
+          { key: 'calendar', label: t('Calendrier'), icon: CalendarDays },
+        ]}
+        value={calendarView ? 'calendar' : 'fields'}
+        onChange={(k) => onToggleCalendarView(k === 'calendar')}
+        className="mb-2"
+      />
+      <Panel>
+        <View className="flex-row" style={{ gap: 10 }}>
+          {(['start', 'end'] as const).map((field) => (
+            <PickBox
+              key={field}
+              label={field === 'start' ? t('Du') : t('Au')}
+              value={formatDateLabel(field === 'start' ? period.start : period.end, t)}
+              active={calendarView && activeField === field}
+              onPress={() => (calendarView ? setActiveField(field) : openDatePicker(field))}
             />
-            <Text className={`font-sans-bold text-xs ${calendarView ? 'text-accent' : 'text-muted'}`}>{t('Calendrier')}</Text>
-          </View>
+          ))}
         </View>
-        <View className="bg-surface rounded-3xl border border-line p-4 mb-5">
-          {calendarView ? (
-            <>
-              <View className="flex-row mb-4">
-                {(['start', 'end'] as const).map((field) => {
-                  const on = activeField === field;
-                  return (
-                    <Pressable
-                      key={field}
-                      onPress={() => setActiveField(field)}
-                      className={`flex-1 rounded-2xl py-3 px-3 border ${field === 'start' ? 'mr-2' : 'ml-2'} ${
-                        on ? 'border-accent bg-peach' : 'border-line bg-bg'
-                      }`}
-                    >
-                      <Text className="font-sans text-xs text-muted mb-1">{field === 'start' ? t('Du') : t('Au')}</Text>
-                      <Text className="font-sans-bold text-ink text-sm">
-                        {formatDateLabel(field === 'start' ? period.start : period.end, t)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <MonthCalendar
-                year={calendar.year}
-                month={calendar.month}
-                monthStatus={{}}
-                selectedDate={activeField === 'start' ? period.start : period.end}
-                onSelectDate={onCalendarSelect}
-                onChangeMonth={(year, month) => setCalendar({ year, month })}
-                minDate={bounds.min}
-                maxDate={bounds.max}
-                alwaysSelectable
-                configuredDates={periodRangeKeys}
-              />
-            </>
-          ) : (
-            <View className="flex-row">
-              <View className="flex-1 mr-2">
-                <Text className="font-sans text-xs text-muted mb-2">{t('Du')}</Text>
-                <Pressable
-                  onPress={() => openDatePicker('start')}
-                  className="bg-bg rounded-2xl py-3 px-3 border border-line"
-                >
-                  <Text className="font-sans-bold text-ink text-center">{formatDateLabel(period.start, t)}</Text>
-                </Pressable>
-              </View>
-              <View className="flex-1 ml-2">
-                <Text className="font-sans text-xs text-muted mb-2">{t('Au')}</Text>
-                <Pressable
-                  onPress={() => openDatePicker('end')}
-                  className="bg-bg rounded-2xl py-3 px-3 border border-line"
-                >
-                  <Text className="font-sans-bold text-ink text-center">{formatDateLabel(period.end, t)}</Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
-          <Text className="font-sans text-xs text-muted mt-3 leading-5">
-            {t('Ces horaires se répètent chaque semaine entre ces deux dates.')}
-          </Text>
-        </View>
-
-        <Text className="font-sans-bold text-ink mb-3">{t('Jours de la semaine')}</Text>
-        {days.map((d, i) => (
-          <View key={i} className="bg-surface rounded-3xl border border-line p-4 mb-3">
-            <View className="flex-row items-center justify-between">
-              <Text className="font-sans-bold text-ink text-base">{t(DAY_LABELS_LONG[i])}</Text>
-              <Switch
-                value={d.enabled}
-                onValueChange={(v) => setDay(i, { enabled: v })}
-                trackColor={{ false: colors.line, true: colors.accent }}
-                thumbColor={colors.white}
-                ios_backgroundColor={colors.line}
-              />
-            </View>
-            {d.enabled ? (
-              <View className="mt-3">
-                {d.ranges.map((r, ri) => (
-                  <View key={ri} className="mb-3">
-                    <View className="flex-row items-center">
-                      <Pressable
-                        onPress={() => setPicking({ day: i, range: ri, which: 'start' })}
-                        className="flex-1 flex-row items-center justify-center bg-bg rounded-2xl py-3 border border-line"
-                      >
-                        <Clock color={colors.muted} size={15} />
-                        <Text className="font-sans-bold text-ink ml-2">{r.start}</Text>
-                      </Pressable>
-                      <Text className="font-sans text-muted mx-3">{t('à')}</Text>
-                      <Pressable
-                        onPress={() => setPicking({ day: i, range: ri, which: 'end' })}
-                        className="flex-1 flex-row items-center justify-center bg-bg rounded-2xl py-3 border border-line"
-                      >
-                        <Clock color={colors.muted} size={15} />
-                        <Text className="font-sans-bold text-ink ml-2">{r.end}</Text>
-                      </Pressable>
-                      {d.ranges.length > 1 ? (
-                        <Pressable onPress={() => removeRange(i, ri)} className="ml-2 p-2" hitSlop={8}>
-                          <Trash2 color={colors.danger} size={18} />
-                        </Pressable>
-                      ) : null}
-                    </View>
-                    {r.pause ? (
-                      <View className="mt-2 bg-bg rounded-2xl p-3 border border-line">
-                        <View className="flex-row items-center justify-between mb-2">
-                          <Text className="font-sans-bold text-sm text-ink">{t('Heure de pause')}</Text>
-                          <Pressable onPress={() => setRange(i, ri, { pause: null })} hitSlop={8}>
-                            <Text className="font-sans-bold text-xs text-danger">{t('Retirer la pause')}</Text>
-                          </Pressable>
-                        </View>
-                        <Pressable
-                          onPress={() => setPicking({ day: i, range: ri, which: 'pause' })}
-                          className="flex-row items-center justify-center bg-surface rounded-2xl py-3 border border-line"
-                        >
-                          <Clock color={colors.muted} size={15} />
-                          <Text className="font-sans-bold text-ink ml-2">{r.pause.start}</Text>
-                        </Pressable>
-                        <Text className="font-sans text-xs text-muted mt-3 mb-2">{t('Durée de la pause')}</Text>
-                        <View className="flex-row flex-wrap">
-                          {PAUSE_DURATIONS.map((minutes) => {
-                            const on = r.pause?.minutes === minutes;
-                            return (
-                              <Pressable
-                                key={minutes}
-                                onPress={() => setRange(i, ri, { pause: { start: r.pause!.start, minutes } })}
-                                className={`px-3 py-2 rounded-xl mr-2 mb-2 ${on ? 'bg-accent' : 'bg-surface border border-line'}`}
-                              >
-                                <Text className={`font-sans-bold text-sm ${on ? 'text-white' : 'text-ink'}`}>
-                                  {minutes} {t('min')}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                        {!isPauseInside(r, r.pause) ? (
-                          <Text className="font-sans text-xs text-danger mt-1">
-                            {t('La pause doit rester à l\'intérieur de la plage.')}
-                          </Text>
-                        ) : null}
-                      </View>
-                    ) : (
-                      <Pressable onPress={() => addPause(i, ri)} className="flex-row items-center mt-2">
-                        <Plus color={colors.accent} size={16} />
-                        <Text className="font-sans-bold text-accent text-sm ml-1">{t('Ajouter une pause')}</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                ))}
-                <Pressable onPress={() => addRange(i)} className="flex-row items-center mt-1">
-                  <Plus color={colors.accent} size={16} />
-                  <Text className="font-sans-bold text-accent text-sm ml-1">{t('Ajouter une plage')}</Text>
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
-        ))}
-
-        <Text className="font-sans-bold text-ink mt-2 mb-1">{t('Créneaux proposés')}</Text>
-        <Text className="font-sans text-sm text-muted mb-3 leading-5">
-          {t('Touchez un créneau pour le retirer. Les patients ne pourront pas le réserver.')}
-        </Text>
-        {removedCount > 0 ? (
-          <Text className="font-sans-bold text-sm text-accent mb-3">{t('{count} retirés', { count: removedCount })}</Text>
-        ) : null}
-        {periodTooLong ? (
-          <View className="bg-sand rounded-2xl px-4 py-3 mb-3">
-            <Text className="font-sans-medium text-sm text-clay text-center">
-              {t('La période ne peut pas dépasser 3 mois.')}
-            </Text>
-          </View>
-        ) : groups.length === 0 ? (
-          <View className="bg-surface rounded-2xl border border-line px-4 py-4 mb-3">
-            <Text className="font-sans text-sm text-muted text-center">{t('Aucun créneau sur cette période.')}</Text>
-          </View>
-        ) : (
-          groups.map(([date, daySlots]) => (
-            <View key={date} className="bg-surface rounded-3xl border border-line p-4 mb-3">
-              <Text className="font-sans-bold text-ink mb-3">{formatSlotDay(date, t)}</Text>
-              <View className="flex-row flex-wrap">
-                {daySlots.map((slot) => {
-                  const key = slotKey(slot.date, slot.start);
-                  const off = excludedSet.has(key);
-                  return (
-                    <Pressable
-                      key={key}
-                      onPress={() => toggleSlot(key)}
-                      className={`px-3 py-2 rounded-xl mr-2 mb-2 ${off ? 'bg-bg border border-line' : 'bg-accent'}`}
-                    >
-                      <Text
-                        className={`font-sans-bold text-sm ${off ? 'text-muted' : 'text-white'}`}
-                        style={off ? { textDecorationLine: 'line-through' } : undefined}
-                      >
-                        {slot.start}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ))
-        )}
-
-        {status === 'saved' ? (
-          <View className="bg-primary-50 rounded-2xl px-4 py-3 mt-2 mb-3">
-            <Text className="font-sans-semibold text-sm text-primary-700 text-center">
-              {t('✓ Disponibilités enregistrées')}
-            </Text>
-          </View>
-        ) : status === 'error' ? (
-          <View className="bg-sand rounded-2xl px-4 py-3 mt-2 mb-3">
-            <Text className="font-sans-medium text-sm text-clay text-center">
-              {t("Échec de l'enregistrement en ligne. Vos patients voient peut-être encore l'ancien planning — réessayez.")}
-            </Text>
-          </View>
-        ) : null}
-
-        <Button
-          label={t('Enregistrer mes disponibilités')}
-          variant="accent"
-          loading={status === 'saving'}
-          onPress={onSave}
-          className="mt-2"
-        />
-      </ScrollView>
-
-      <Modal visible={!!picking} animationType="slide" transparent onRequestClose={() => setPicking(null)}>
-        <Pressable className="flex-1 bg-black/40 justify-end" onPress={() => setPicking(null)}>
-          <Pressable className="bg-bg rounded-t-3xl" style={{ maxHeight: '70%' }} onPress={() => {}}>
-            <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
-              <Text className="font-serif-bold text-xl text-ink">
-                {picking?.which === 'start'
-                  ? t('Heure de début')
-                  : picking?.which === 'end'
-                    ? t('Heure de fin')
-                    : t('Heure de pause')}
-              </Text>
-              <Pressable onPress={() => setPicking(null)} hitSlop={10} className="p-1">
-                <X color={colors.ink} size={22} />
-              </Pressable>
-            </View>
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28 }}>
-              {(picking?.which === 'pause' && pickingRange
-                ? pauseTimeOptions(pickingRange)
-                : TIME_OPTIONS.filter((opt) => {
-                    if (!picking || !pickingRange) return true;
-                    if (picking.which === 'end') return toMinutes(opt) > toMinutes(pickingRange.start);
-                    return true;
-                  })
-              ).map((opt) => {
-                const active =
-                  !!pickingRange &&
-                  opt ===
-                    (picking?.which === 'start'
-                      ? pickingRange.start
-                      : picking?.which === 'end'
-                        ? pickingRange.end
-                        : pickingRange.pause?.start);
-                return (
-                  <Pressable
-                    key={opt}
-                    onPress={() => onPickTime(opt)}
-                    className={`py-3.5 px-4 rounded-2xl mb-1.5 ${active ? 'bg-accent' : 'bg-surface border border-line'}`}
-                  >
-                    <Text className={`font-sans-bold text-center ${active ? 'text-white' : 'text-ink'}`}>{opt}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      <Modal visible={!!datePicker} animationType="slide" transparent onRequestClose={() => setDatePicker(null)}>
-        <Pressable className="flex-1 bg-black/40 justify-end" onPress={() => setDatePicker(null)}>
-          <Pressable className="bg-bg rounded-t-3xl px-5 pt-4 pb-8" onPress={() => {}}>
-            <View className="flex-row items-center justify-between mb-3">
-              <Text className="font-serif-bold text-xl text-ink">
-                {datePicker === 'start' ? t('Date de début') : t('Date de fin')}
-              </Text>
-              <Pressable onPress={() => setDatePicker(null)} hitSlop={10} className="p-1">
-                <X color={colors.ink} size={22} />
-              </Pressable>
-            </View>
+        {calendarView ? (
+          <View className="mt-4">
             <MonthCalendar
               year={calendar.year}
               month={calendar.month}
               monthStatus={{}}
-              selectedDate={datePicker === 'start' ? period.start : period.end}
-              onSelectDate={onPickDate}
+              selectedDate={activeField === 'start' ? period.start : period.end}
+              onSelectDate={onCalendarSelect}
               onChangeMonth={(year, month) => setCalendar({ year, month })}
               minDate={bounds.min}
               maxDate={bounds.max}
               alwaysSelectable
+              configuredDates={periodRangeKeys}
             />
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </SafeAreaView>
+          </View>
+        ) : null}
+        <Text className="font-sans text-muted mt-3" style={{ fontSize: 13, lineHeight: 19 }}>
+          {t('Ces horaires se répètent chaque semaine entre ces deux dates.')}
+        </Text>
+      </Panel>
+
+      <SectionHeader title={t('Jours de la semaine')} />
+      {days.map((d, i) => (
+        <Panel key={i} className="mb-3" style={d.enabled ? undefined : { backgroundColor: 'rgba(255,255,255,0.7)' }}>
+          <View className="flex-row items-center justify-between">
+            <Text className={`font-sans-extrabold ${d.enabled ? 'text-ink' : 'text-muted'}`} style={{ fontSize: 17 }}>{t(DAY_LABELS_LONG[i])}</Text>
+            <Switch
+              value={d.enabled}
+              onValueChange={(v) => setDay(i, { enabled: v })}
+              accessibilityLabel={t(DAY_LABELS_LONG[i])}
+              trackColor={{ false: '#CFD8D4', true: colors.accent }}
+                thumbColor={colors.white}
+                ios_backgroundColor="#CFD8D4"
+            />
+          </View>
+          {d.enabled ? (
+            <View className="mt-3.5">
+              {d.ranges.map((r, ri) => (
+                <View key={ri} className="mb-3">
+                  <View className="flex-row items-center">
+                    <PickBox icon={Clock} value={r.start} onPress={() => setPicking({ day: i, range: ri, which: 'start' })} />
+                    <Text className="font-sans-semibold text-muted mx-2.5">{t('à')}</Text>
+                    <PickBox icon={Clock} value={r.end} onPress={() => setPicking({ day: i, range: ri, which: 'end' })} />
+                    {d.ranges.length > 1 ? <TrashButton label={t('Supprimer')} onPress={() => removeRange(i, ri)} /> : null}
+                  </View>
+                  {r.pause ? (
+                    <View className="mt-3 pt-3" style={{ borderTopWidth: 1, borderTopColor: colors.hairline }}>
+                      <View className="flex-row items-center justify-between mb-2.5">
+                        <View className="flex-row items-center">
+                          <Coffee color={colors.accent} size={18} />
+                          <Text className="font-sans-bold text-ink ml-2" style={{ fontSize: 14.5 }}>{t('Heure de pause')}</Text>
+                        </View>
+                        <Pressable onPress={() => setRange(i, ri, { pause: null })} hitSlop={12} accessibilityRole="button">
+                          <Text className="font-sans-bold text-danger" style={{ fontSize: 13.5 }}>{t('Retirer la pause')}</Text>
+                        </Pressable>
+                      </View>
+                      <View className="flex-row">
+                        <PickBox icon={Clock} value={r.pause.start} onPress={() => setPicking({ day: i, range: ri, which: 'pause' })} />
+                      </View>
+                      <Text className="font-sans-semibold text-muted mt-3 mb-2" style={{ fontSize: 13 }}>{t('Durée de la pause')}</Text>
+                      <Chips
+                        wrap
+                        compact
+                        items={PAUSE_DURATIONS.map((m) => ({ key: String(m), label: `${m} ${t('min')}` }))}
+                        value={String(r.pause.minutes)}
+                        onChange={(m) => setRange(i, ri, { pause: { start: r.pause!.start, minutes: Number(m) } })}
+                        className="mb-1"
+                      />
+                      {!isPauseInside(r, r.pause) ? (
+                        <Text className="font-sans-semibold text-xs text-danger mt-1">{t('La pause doit rester à l\'intérieur de la plage.')}</Text>
+                      ) : null}
+                    </View>
+                  ) : (
+                    <AddLink label={t('Ajouter une pause')} onPress={() => addPause(i, ri)} />
+                  )}
+                </View>
+              ))}
+              <AddLink label={t('Ajouter une plage')} onPress={() => addRange(i)} />
+            </View>
+          ) : null}
+        </Panel>
+      ))}
+
+      <SectionHeader title={t('Créneaux proposés')} className="mt-5 mb-1" />
+      <Text className="font-sans text-muted mb-3" style={{ fontSize: 14, lineHeight: 20 }}>
+        {t('Touchez un créneau pour le retirer. Les patients ne pourront pas le réserver.')}
+      </Text>
+      {removedCount > 0 ? <Text className="font-sans-bold text-sm text-accent mb-3">{t('{count} retirés', { count: removedCount })}</Text> : null}
+      {periodTooLong ? (
+        <ErrorNote>{t('La période ne peut pas dépasser 3 mois.')}</ErrorNote>
+      ) : groups.length === 0 ? (
+        <Panel className="mb-3">
+          <Text className="font-sans text-sm text-muted text-center">{t('Aucun créneau sur cette période.')}</Text>
+        </Panel>
+      ) : (
+        groups.map(([date, daySlots]) => (
+          <Panel key={date} className="mb-3">
+            <Text className="font-sans-extrabold text-ink mb-3" style={{ fontSize: 15.5 }}>{formatSlotDay(date, t)}</Text>
+            <SlotGrid
+              slots={daySlots.map((slot) => {
+                const key = slotKey(slot.date, slot.start);
+                return { key, label: slot.start, state: excludedSet.has(key) ? 'blocked' : 'free' };
+              })}
+              onPress={toggleSlot}
+            />
+          </Panel>
+        ))
+      )}
+
+      {status === 'saved' ? (
+        <View className="px-4 py-3.5 mt-1 mb-3" style={{ backgroundColor: '#E1F5EE', borderRadius: 20 }}>
+          <Text className="font-sans-bold text-sm text-primary text-center">{t('✓ Disponibilités enregistrées')}</Text>
+        </View>
+      ) : status === 'error' ? (
+        <ErrorNote>{t("Échec de l'enregistrement en ligne. Vos patients voient peut-être encore l'ancien planning — réessayez.")}</ErrorNote>
+      ) : null}
+
+      <Button label={t('Enregistrer mes disponibilités')} arrow loading={status === 'saving'} onPress={onSave} className="mt-2" />
+
+      <Sheet
+        scroll
+        visible={!!picking}
+        onClose={() => setPicking(null)}
+        title={picking?.which === 'start' ? t('Heure de début') : picking?.which === 'end' ? t('Heure de fin') : t('Heure de pause')}
+      >
+        <SlotGrid slots={timeOptions.map((opt) => ({ key: opt, label: opt, state: opt === pickedTime ? 'on' : 'free' }))} onPress={onPickTime} />
+      </Sheet>
+
+      <Sheet visible={!!datePicker} onClose={() => setDatePicker(null)} title={datePicker === 'start' ? t('Date de début') : t('Date de fin')}>
+        <MonthCalendar
+          year={calendar.year}
+          month={calendar.month}
+          monthStatus={{}}
+          selectedDate={datePicker === 'start' ? period.start : period.end}
+          onSelectDate={onPickDate}
+          onChangeMonth={(year, month) => setCalendar({ year, month })}
+          minDate={bounds.min}
+          maxDate={bounds.max}
+          alwaysSelectable
+        />
+      </Sheet>
+    </Screen>
   );
 }

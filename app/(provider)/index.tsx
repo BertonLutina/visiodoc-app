@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AlertTriangle,
   CalendarClock,
@@ -12,10 +11,12 @@ import {
   Info,
   Star,
   Users,
+  Video,
   Wallet,
 } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
-import { Avatar, Badge, Card, SectionTitle, Stars } from '@/components/ui';
+import { Avatar, Badge, Button, Rating } from '@/components/ui';
+import { BigTitle, FilledCard, ListGroup, ListRow, Panel, QuickActions, Ring, Screen, SectionHeader } from '@/components/layout';
 import { NotificationBell } from '@/components/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -48,8 +49,8 @@ const SHORTCUTS: { label: string; icon: typeof Users; href: Href }[] = [
 
 const ALERT_STYLE = {
   info: { bg: '#EFF6FF', fg: '#1E40AF', Icon: Info },
-  warning: { bg: '#FFFBEB', fg: '#92400E', Icon: AlertTriangle },
-  danger: { bg: '#FEF2F2', fg: '#991B1B', Icon: AlertTriangle },
+  warning: { bg: '#FFF4E5', fg: '#8A3A0C', Icon: AlertTriangle },
+  danger: { bg: '#FDECEC', fg: '#B42318', Icon: AlertTriangle },
 } as const;
 
 function statusBadge(c: ProviderConsultation) {
@@ -73,31 +74,34 @@ function statusBadge(c: ProviderConsultation) {
   }
 }
 
-function Stat({
-  value,
-  label,
-  hint,
-  hintTone = 'muted',
-  onPress,
-}: {
-  value: string;
-  label: string;
-  hint?: string;
-  hintTone?: 'muted' | 'success';
-  onPress?: () => void;
-}) {
+function Stat({ value, label, hint, hintTone = 'muted', onPress }: { value: string; label: string; hint?: string; hintTone?: 'muted' | 'success'; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} className="w-[48%] mb-3">
-      <Card>
-        <Text className="font-serif-bold text-3xl text-ink">{value}</Text>
-        <Text className="font-sans-semibold text-sm text-ink mt-1">{label}</Text>
-        {!!hint && (
-          <Text className={`font-sans text-xs ${hintTone === 'success' ? 'text-success' : 'text-muted'}`}>{hint}</Text>
-        )}
-      </Card>
-    </Pressable>
+    <View style={{ width: '50%', padding: 6 }}>
+      <Panel onPress={onPress} style={{ flex: 1 }}>
+        <Text className="font-sans-extrabold text-ink" style={{ fontSize: value.length > 7 ? 20 : 27, letterSpacing: -0.6 }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+        <Text className="font-sans-bold text-ink mt-1" style={{ fontSize: 14 }}>{label}</Text>
+        {hint ? <Text className={`font-sans-medium mt-0.5 ${hintTone === 'success' ? 'text-success' : 'text-muted'}`} style={{ fontSize: 12.5 }}>{hint}</Text> : null}
+      </Panel>
+    </View>
   );
 }
+
+function RingStat({ value, label, hint, onPress }: { value: number | null | undefined; label: string; hint: string; onPress?: () => void }) {
+  return (
+    <View style={{ width: '50%', padding: 6 }}>
+      <Panel onPress={onPress} style={{ flex: 1 }}>
+        <Ring value={value ?? 0} size={84}>
+          <Text className="font-sans-extrabold text-ink" style={{ fontSize: 18 }}>{value != null ? `${value}%` : '—'}</Text>
+        </Ring>
+        <Text className="font-sans-extrabold text-ink mt-2.5" style={{ fontSize: 15 }}>{label}</Text>
+        <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 12.5 }}>{hint}</Text>
+      </Panel>
+    </View>
+  );
+}
+
+const nameOf = (c: ProviderConsultation) =>
+  c.child ? `${c.child.firstName} ${c.child.lastName}` : `${c.patient.firstName} ${c.patient.lastName}`;
 
 export default function ProviderDashboard() {
   const t = useT();
@@ -175,346 +179,262 @@ export default function ProviderDashboard() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: 24 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} />
-        }
-      >
-        {/* Greeting */}
-        <View className="flex-row items-center justify-between px-5 pt-3 pb-4">
-          <View className="flex-1 pr-3">
-            <Text className="font-sans-medium text-sm text-muted">{t('Bonjour')}</Text>
-            <Text className="font-serif-bold text-2xl text-ink mt-0.5">{displayName}</Text>
-            {!!subtitle && <Text className="font-sans text-sm text-muted mt-1">{subtitle}</Text>}
-          </View>
-          <View className="flex-row items-center">
-            <NotificationBell />
-            <Avatar initials={initials} tone="clay" uri={user?.avatarUrl} />
-          </View>
+    <Screen
+      tone="provider"
+      tabs
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      header={
+        <View className="flex-row items-center justify-between">
+          <Pressable onPress={() => router.push('/(provider)/profile')} accessibilityRole="button" accessibilityLabel={t('Profil')}>
+            <Avatar initials={initials} size={54} tone="clay" uri={user?.avatarUrl} />
+          </Pressable>
+          <NotificationBell />
         </View>
+      }
+    >
+      <BigTitle light={t('Bonjour')} bold={displayName} sub={subtitle || undefined} />
 
-        {user?.id ? <AcceptsChildrenPrompt userId={user.id} /> : null}
+      {user?.id ? <AcceptsChildrenPrompt userId={user.id} /> : null}
 
-        {overviewReq.loading && !ov && (
-          <View className="py-10 items-center">
-            <ActivityIndicator color={colors.accent} />
-          </View>
-        )}
-        {!!overviewReq.error && !ov && (
-          <View className="px-5 mb-4">
-            <Card>
-              <Text className="font-sans-semibold text-ink">{t('Impossible de charger le tableau de bord.')}</Text>
-              <Text className="font-sans text-xs text-muted mt-1">{overviewReq.error}</Text>
-              <Pressable onPress={onRefresh} className="mt-3">
-                <Text className="font-sans-bold text-accent">{t('Réessayer')}</Text>
-              </Pressable>
-            </Card>
-          </View>
-        )}
+      {overviewReq.loading && !ov ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 32 }} /> : null}
+      {!!overviewReq.error && !ov && (
+        <Panel className="mb-4">
+          <Text className="font-sans-bold text-ink">{t('Impossible de charger le tableau de bord.')}</Text>
+          <Text className="font-sans text-xs text-muted mt-1 mb-3">{overviewReq.error}</Text>
+          <Button label={t('Réessayer')} variant="outline" small onPress={onRefresh} />
+        </Panel>
+      )}
 
-        {/* Alertes à traiter */}
-        {alerts.length > 0 && (
-          <View className="px-5 mb-4">
-            {alerts.map((a) => {
-              const st = ALERT_STYLE[a.tone];
-              return (
-                <Pressable
-                  key={a.id}
-                  onPress={() => router.push(a.href as Href)}
-                  className="rounded-2xl px-4 py-3 mb-2 flex-row items-center"
-                  style={{ backgroundColor: st.bg }}
-                >
-                  <st.Icon size={18} color={st.fg} />
-                  <Text className="flex-1 font-sans-semibold text-sm ml-3" style={{ color: st.fg }}>
-                    {a.message}
+      {/* Alertes à traiter */}
+      {alerts.map((a) => {
+        const st = ALERT_STYLE[a.tone];
+        return (
+          <Pressable
+            key={a.id}
+            onPress={() => router.push(a.href as Href)}
+            accessibilityRole="button"
+            className="px-4 mb-3 flex-row items-center"
+            style={{ backgroundColor: st.bg, borderRadius: 22, minHeight: 56, paddingVertical: 12 }}
+          >
+            <st.Icon size={20} color={st.fg} />
+            <Text className="flex-1 font-sans-bold mx-3" style={{ color: st.fg, fontSize: 14.5, lineHeight: 20 }}>{a.message}</Text>
+            <ChevronRight size={18} color={st.fg} />
+          </Pressable>
+        );
+      })}
+
+      {/* Prochaine consultation */}
+      {next && (
+        <>
+          {!!nextBanner && (
+            <View accessibilityRole="alert" className="px-4 py-3 mb-3 flex-row items-center" style={{ backgroundColor: ALERT_STYLE.danger.bg, borderRadius: 22 }}>
+              <AlertTriangle size={18} color={ALERT_STYLE.danger.fg} />
+              <Text className="flex-1 font-sans-bold text-sm ml-3" style={{ color: ALERT_STYLE.danger.fg }}>{nextBanner}</Text>
+            </View>
+          )}
+          <FilledCard className="mb-1">
+            <View className="flex-row items-center justify-between">
+              <View className="rounded-full px-3 py-1.5" style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>
+                <Text className="font-sans-extrabold text-white" style={{ fontSize: 12.5 }}>{t('Prochaine consultation')}</Text>
+              </View>
+              {next.scheduledAt ? (
+                <Text className="font-sans-extrabold text-white" style={{ fontSize: 14 }}>{countdownLabel(new Date(next.scheduledAt), new Date())}</Text>
+              ) : null}
+            </View>
+            <View className="flex-row items-center my-4">
+              <Avatar initials={next.patient.initials} size={58} />
+              <View className="flex-1 ml-3.5">
+                <Text className="font-sans-extrabold text-white" style={{ fontSize: 20 }}>{nameOf(next)}</Text>
+                {next.child ? (
+                  <Text className="font-sans-semibold text-white mt-0.5" style={{ fontSize: 13 }}>
+                    {t('Enfant · {age} ans · Parent : {parent}', {
+                      age: next.child.ageYears ?? '?',
+                      parent: `${next.patient.firstName} ${next.patient.lastName}`.trim(),
+                    })}
                   </Text>
-                  <ChevronRight size={18} color={st.fg} />
-                </Pressable>
+                ) : null}
+                <Text className="font-sans-medium text-white mt-0.5" style={{ fontSize: 14, opacity: 0.88 }} numberOfLines={1}>
+                  {next.reason || t('Motif non précisé')}
+                </Text>
+                <Text className="font-sans-medium text-white mt-0.5" style={{ fontSize: 14, opacity: 0.88 }}>
+                  {next.dateLabel} · {typeLabel(next.type)} · {next.durationMin} {t('min')}
+                </Text>
+              </View>
+            </View>
+            {nextStartable ? (
+              <Button variant="white" icon={Video} label={t('Consultation de {time}', { time: clockTime(next.scheduledAt ?? now) })} loading={starting} onPress={() => onStart(next)} />
+            ) : (
+              <View
+                accessible
+                accessibilityRole="button"
+                accessibilityState={{ disabled: true }}
+                className="items-center justify-center rounded-full px-4 py-2"
+                style={{ minHeight: 58, backgroundColor: 'rgba(255,255,255,0.2)' }}
+              >
+                <Text className="font-sans-extrabold text-white" style={{ fontSize: 16 }}>{t('Consultation de {time}', { time: clockTime(next.scheduledAt ?? now) })}</Text>
+                {nextWin.phase === 'before' && next.scheduledAt ? (
+                  <Text className="font-sans-semibold text-white" style={{ fontSize: 13 }}>{t('Disponible à {time}', { time: clockTime(next.scheduledAt) })}</Text>
+                ) : null}
+              </View>
+            )}
+            {!!nextWinMessage && <Text className="font-sans-semibold text-white text-center mt-3" style={{ fontSize: 13 }}>{nextWinMessage}</Text>}
+          </FilledCard>
+        </>
+      )}
+
+      {ov && (
+        <>
+          <SectionHeader title={t('Cette semaine')} />
+          <Panel style={{ paddingHorizontal: 8 }}>
+            <View className="flex-row">
+              {ov.weekAgenda.map((d) => (
+                <View key={d.date} className="flex-1 items-center py-2.5" style={{ borderRadius: 18, backgroundColor: d.isToday ? colors.accent : 'transparent' }}>
+                  <Text className="font-sans-semibold" style={{ fontSize: 12, color: d.isToday ? colors.white : colors.muted }}>{t(d.label)}</Text>
+                  <Text className="font-sans-extrabold mt-1" style={{ fontSize: 17, color: d.isToday ? colors.white : colors.ink }}>{d.dayNumber}</Text>
+                  <View className="items-center justify-center mt-1.5 rounded-full" style={{ minWidth: 24, height: 22, paddingHorizontal: 6, backgroundColor: d.isToday ? 'rgba(255,255,255,0.22)' : d.count > 0 ? colors.accentLight : 'transparent' }}>
+                    <Text className="font-sans-extrabold" style={{ fontSize: 12, color: d.isToday ? colors.white : d.count > 0 ? colors.clay : colors.muted }}>{d.count > 0 ? d.count : '–'}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </Panel>
+        </>
+      )}
+
+      <SectionHeader title={t("Consultations aujourd'hui")} />
+      {today.length === 0 && !todayReq.loading ? (
+        <Panel>
+          <Text className="font-sans text-muted" style={{ fontSize: 14, lineHeight: 21 }}>{t("Rien de prévu aujourd'hui. Profitez-en pour mettre à jour vos dossiers.")}</Text>
+        </Panel>
+      ) : null}
+      {today.length > 0 ? (
+        <ListGroup>
+          {today.map((c) => (
+            <ListRow
+              key={c.id}
+              left={<Avatar initials={c.patient.initials} size={46} />}
+              title={nameOf(c)}
+              sub={`${c.child ? `${t('Enfant')} · ${c.child.ageYears ?? '?'} ${t('ans')} · ` : ''}${c.dateLabel} · ${typeLabel(c.type)}`}
+              right={statusBadge(c)}
+            />
+          ))}
+        </ListGroup>
+      ) : null}
+
+      <SectionHeader title={t('Raccourcis')} />
+      <QuickActions items={SHORTCUTS.map(({ label, icon, href }) => ({ key: label, label: t(label), icon, onPress: () => router.push(href) }))} />
+
+      {ov && (
+        <>
+          <View className="flex-row flex-wrap mt-5" style={{ marginHorizontal: -6 }}>
+            <RingStat
+              value={ov.fillRate}
+              label={t('Remplissage')}
+              hint={ov.fillRate != null ? t('{booked}/{cap} créneaux · 7 j', { booked: ov.weekBooked, cap: ov.weekCapacity }) : t('Aucune disponibilité')}
+              onPress={() => router.push('/provider/availability')}
+            />
+            <RingStat
+              value={ov.cancellationRate}
+              label={t('Annulations')}
+              hint={ov.noShowRate != null ? t("{n}% d'absences · 90 j", { n: ov.noShowRate }) : t('90 derniers jours')}
+            />
+            <Stat
+              value={String(ov.patientsTotal)}
+              label={t('Patients total')}
+              hint={t('ce mois +{n}', { n: ov.patientsNew })}
+              hintTone="success"
+              onPress={() => router.push('/(provider)/patients')}
+            />
+            <Stat value={String(ov.consultationsThisMonth)} label={t('Consult./mois')} hint={ov.consultationsTrend} hintTone="success" onPress={() => router.push('/(provider)/consultations')} />
+            <Stat value={formatAmountInCurrency(ov.netRevenue, ov.revenueCurrency)} label={t('Revenus du mois')} hint={t('consultations payées')} />
+            <Stat value={reviews?.average != null ? reviews.average.toFixed(1) : '—'} label={t('Note moyenne')} hint={reviews ? `${reviews.count} ${t('avis')}` : undefined} />
+          </View>
+
+          <SectionHeader title={t('Revenus · 6 mois')} />
+          <Panel>
+            <View className="flex-row items-end" style={{ height: 124, gap: 10 }}>
+              {ov.revenueSeries.map((m, i) => {
+                const last = i === ov.revenueSeries.length - 1;
+                return (
+                  <View key={`${m.label}-${i}`} className="items-center flex-1">
+                    <View
+                      style={{ alignSelf: 'stretch', borderRadius: 12, height: Math.max(6, Math.round((m.amount / maxRevenue) * 96)), backgroundColor: last ? colors.accent : colors.accentLight }}
+                    />
+                    <Text className={`mt-2 ${last ? 'font-sans-extrabold text-ink' : 'font-sans-medium text-muted'}`} style={{ fontSize: 12 }}>{t(m.label)}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            {ov.revenueSeries.every((m) => m.amount === 0) && (
+              <Text className="font-sans text-xs text-muted mt-3">{t('Aucun revenu encaissé sur la période (consultations payées).')}</Text>
+            )}
+          </Panel>
+          {ov.earningsError ? (
+            <Text className="font-sans text-xs text-muted mt-3">{t('Revenus indisponibles')}</Text>
+          ) : (ov.earnings.inProgress.length > 0 || ov.earnings.paid.length > 0) && (
+            <Panel className="mt-3">
+              <Text className="font-sans-semibold text-sm text-muted">{t('Encaissé brut, avant frais de service')}</Text>
+              {ov.earnings.inProgress.length === 0 ? (
+                <Text className="font-sans text-xs text-muted mt-1">—</Text>
+              ) : (
+                ov.earnings.inProgress.map((e) => (
+                  <Text key={`ip-${e.currency ?? ''}`} className="font-sans-extrabold text-ink mt-1" style={{ fontSize: 20 }}>{formatAmountInCurrency(e.amount, e.currency)}</Text>
+                ))
+              )}
+              <Text className="font-sans-semibold text-sm text-muted mt-4">{t('Net versé')}</Text>
+              {ov.earnings.paid.length === 0 ? (
+                <Text className="font-sans text-xs text-muted mt-1">—</Text>
+              ) : (
+                ov.earnings.paid.map((e) => (
+                  <Text key={`pd-${e.currency ?? ''}`} className="font-sans-extrabold text-ink mt-1" style={{ fontSize: 20 }}>{formatAmountInCurrency(e.amount, e.currency)}</Text>
+                ))
+              )}
+            </Panel>
+          )}
+        </>
+      )}
+
+      <SectionHeader title={t('Avis récents')} />
+      {reviews && reviews.count > 0 && (
+        <Panel className="mb-3">
+          <View className="flex-row items-center">
+            <Star size={24} color={colors.star} fill={colors.star} />
+            <Text className="font-sans-extrabold text-ink ml-2" style={{ fontSize: 27 }}>{reviews.average != null ? reviews.average.toFixed(1) : '—'}</Text>
+            <Text className="font-sans text-sm text-muted ml-2">{reviews.count} {t('avis')}</Text>
+          </View>
+          <View className="mt-3">
+            {[5, 4, 3, 2, 1].map((n) => {
+              const total = reviews.distribution.reduce((a, b) => a + b, 0) || 1;
+              const pct = Math.round((reviews.distribution[n - 1] / total) * 100);
+              return (
+                <View key={n} className="flex-row items-center mb-1.5">
+                  <Text className="font-sans-semibold text-xs text-muted w-4">{n}</Text>
+                  <View className="flex-1 h-2 rounded-full mx-2 overflow-hidden" style={{ backgroundColor: colors.hairline }}>
+                    <View className="h-2 rounded-full" style={{ width: `${pct}%`, backgroundColor: colors.star }} />
+                  </View>
+                  <Text className="font-sans text-xs text-muted text-right" style={{ width: 36 }}>{pct}%</Text>
+                </View>
               );
             })}
           </View>
-        )}
-
-        {/* Prochaine consultation */}
-        {next && (
-          <View className="px-5 mb-5">
-            <SectionTitle>{t('Prochaine consultation')}</SectionTitle>
-            {!!nextBanner && (
-              <View
-                accessibilityRole="alert"
-                className="rounded-2xl px-4 py-3 mb-2 flex-row items-center"
-                style={{ backgroundColor: ALERT_STYLE.danger.bg }}
-              >
-                <AlertTriangle size={18} color={ALERT_STYLE.danger.fg} />
-                <Text className="flex-1 font-sans-semibold text-sm ml-3" style={{ color: ALERT_STYLE.danger.fg }}>
-                  {nextBanner}
-                </Text>
-              </View>
-            )}
-            <Card>
-              <View className="flex-row items-center">
-                <Avatar initials={next.patient.initials} size={46} tone="light" />
-                <View className="flex-1 ml-3.5">
-                  <Text className="font-sans-bold text-ink text-base">
-                    {next.child ? `${next.child.firstName} ${next.child.lastName}` : `${next.patient.firstName} ${next.patient.lastName}`}
-                  </Text>
-                  {next.child ? (
-                    <Text className="font-sans text-xs text-clay mt-0.5">
-                      {t('Enfant · {age} ans · Parent : {parent}', {
-                        age: next.child.ageYears ?? '?',
-                        parent: `${next.patient.firstName} ${next.patient.lastName}`.trim(),
-                      })}
-                    </Text>
-                  ) : null}
-                  <Text className="font-sans text-xs text-muted mt-0.5" numberOfLines={1}>
-                    {next.reason || t('Motif non précisé')}
-                  </Text>
-                </View>
-                {next.scheduledAt && (
-                  <Badge label={countdownLabel(new Date(next.scheduledAt), new Date())} tone="amber" />
-                )}
-              </View>
-              <Text className="font-sans-semibold text-sm text-clay mt-3">
-                {next.dateLabel} · {typeLabel(next.type)} · {next.durationMin} {t('min')}
-              </Text>
-              <Pressable
-                onPress={() => onStart(next)}
-                disabled={starting || !nextStartable}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: starting || !nextStartable }}
-                className={`rounded-2xl py-4 items-center mt-3 ${nextStartable ? 'bg-accent' : 'bg-line'}`}
-                style={{ opacity: starting ? 0.6 : 1 }}
-              >
-                <Text className={`font-sans-bold text-base ${nextStartable ? 'text-white' : 'text-muted'}`}>
-                  {t('Consultation de {time}', { time: clockTime(next.scheduledAt ?? now) })}
-                </Text>
-                {nextWin.phase === 'before' && next.scheduledAt ? (
-                  <Text className="font-sans text-xs text-muted mt-0.5">
-                    {t('Disponible à {time}', { time: clockTime(next.scheduledAt) })}
-                  </Text>
-                ) : null}
-              </Pressable>
-              {!!nextWinMessage && (
-                <Text className={`font-sans-semibold text-xs mt-2 ${nextWin.phase === 'before' ? 'text-muted' : 'text-danger'}`}>
-                  {nextWinMessage}
-                </Text>
-              )}
-            </Card>
+        </Panel>
+      )}
+      {reviews && reviews.recent.length === 0 && (
+        <Panel>
+          <Text className="font-sans text-sm text-muted leading-5">{t("Pas encore d'avis. Ils apparaîtront ici après vos premières consultations notées.")}</Text>
+        </Panel>
+      )}
+      {reviews?.recent.map((r) => (
+        <Panel key={r.id} className="mb-3">
+          <View className="flex-row items-center justify-between">
+            <Text className="font-sans-extrabold text-ink flex-1 mr-3" style={{ fontSize: 15 }}>{r.author}</Text>
+            <Rating value={r.rating} />
           </View>
-        )}
-
-        {/* Raccourcis */}
-        <View className="px-5 mb-3">
-          <SectionTitle>{t('Raccourcis')}</SectionTitle>
-          <View className="flex-row flex-wrap justify-between">
-            {SHORTCUTS.map(({ label, icon: Icon, href }) => (
-              <Pressable
-                key={label}
-                onPress={() => router.push(href)}
-                className="w-[31%] bg-surface border border-line rounded-2xl py-3.5 items-center mb-3"
-              >
-                <Icon size={22} color={colors.accent} />
-                <Text className="font-sans-semibold text-xs text-ink mt-1.5">{t(label)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        {ov && (
-          <>
-            {/* Chiffres clés */}
-            <View className="px-5 flex-row flex-wrap justify-between mb-2">
-              <Stat
-                value={String(ov.patientsTotal)}
-                label={t('Patients total')}
-                hint={t('ce mois +{n}', { n: ov.patientsNew })}
-                hintTone="success"
-                onPress={() => router.push('/(provider)/patients')}
-              />
-              <Stat
-                value={String(ov.consultationsThisMonth)}
-                label={t('Consult./mois')}
-                hint={ov.consultationsTrend}
-                hintTone="success"
-                onPress={() => router.push('/(provider)/consultations')}
-              />
-              <Stat
-                value={formatAmountInCurrency(ov.netRevenue, ov.revenueCurrency)}
-                label={t('Revenus du mois')}
-                hint={t('consultations payées')}
-              />
-              <Stat
-                value={reviews?.average != null ? reviews.average.toFixed(1) : '—'}
-                label={t('Note moyenne')}
-                hint={reviews ? `${reviews.count} ${t('avis')}` : undefined}
-              />
-              <Stat
-                value={ov.fillRate != null ? `${ov.fillRate}%` : '—'}
-                label={t('Remplissage')}
-                hint={ov.fillRate != null ? t('{booked}/{cap} créneaux · 7 j', { booked: ov.weekBooked, cap: ov.weekCapacity }) : t('Aucune disponibilité')}
-                onPress={() => router.push('/provider/availability')}
-              />
-              <Stat
-                value={ov.cancellationRate != null ? `${ov.cancellationRate}%` : '—'}
-                label={t('Annulations')}
-                hint={ov.noShowRate != null ? t("{n}% d'absences · 90 j", { n: ov.noShowRate }) : t('90 derniers jours')}
-              />
-            </View>
-
-            {/* Agenda de la semaine */}
-            <View className="px-5 mb-5">
-              <SectionTitle>{t('Cette semaine')}</SectionTitle>
-              <Card>
-                <View className="flex-row justify-between">
-                  {ov.weekAgenda.map((d) => (
-                    <View key={d.date} className="items-center flex-1">
-                      <Text className="font-sans text-xs text-muted">{t(d.label)}</Text>
-                      <View
-                        className="w-9 h-9 rounded-full items-center justify-center mt-1.5"
-                        style={{ backgroundColor: d.isToday ? colors.accent : d.count > 0 ? colors.accentLight : 'transparent' }}
-                      >
-                        <Text
-                          className="font-sans-bold text-sm"
-                          style={{ color: d.isToday ? '#FFFFFF' : d.count > 0 ? colors.clay : colors.muted }}
-                        >
-                          {d.count}
-                        </Text>
-                      </View>
-                      <Text className="font-sans text-[10px] text-muted mt-1">{d.dayNumber}</Text>
-                    </View>
-                  ))}
-                </View>
-              </Card>
-            </View>
-
-            {/* Revenus 6 mois */}
-            <View className="px-5 mb-5">
-              <SectionTitle>{t('Revenus · 6 mois')}</SectionTitle>
-              <Card>
-                <View className="flex-row items-end justify-between" style={{ height: 110 }}>
-                  {ov.revenueSeries.map((m, i) => (
-                    <View key={`${m.label}-${i}`} className="items-center flex-1">
-                      <View
-                        className="w-7 rounded-lg"
-                        style={{
-                          height: Math.max(4, Math.round((m.amount / maxRevenue) * 90)),
-                          backgroundColor: i === ov.revenueSeries.length - 1 ? colors.accent : colors.accentLight,
-                        }}
-                      />
-                      <Text className="font-sans text-[10px] text-muted mt-1.5">{t(m.label)}</Text>
-                    </View>
-                  ))}
-                </View>
-                {ov.revenueSeries.every((m) => m.amount === 0) && (
-                  <Text className="font-sans text-xs text-muted mt-3">
-                    {t('Aucun revenu encaissé sur la période (consultations payées).')}
-                  </Text>
-                )}
-              </Card>
-              {ov.earningsError ? (
-                <Text className="font-sans text-xs text-muted mt-3">{t('Revenus indisponibles')}</Text>
-              ) : (ov.earnings.inProgress.length > 0 || ov.earnings.paid.length > 0) && (
-                <Card className="mt-3">
-                  <Text className="font-sans-semibold text-sm text-ink">{t('Encaissé brut, avant frais de service')}</Text>
-                  {ov.earnings.inProgress.length === 0 ? (
-                    <Text className="font-sans text-xs text-muted mt-1">—</Text>
-                  ) : (
-                    ov.earnings.inProgress.map((e) => (
-                      <Text key={`ip-${e.currency ?? ''}`} className="font-serif-bold text-primary text-lg mt-1">
-                        {formatAmountInCurrency(e.amount, e.currency)}
-                      </Text>
-                    ))
-                  )}
-                  <Text className="font-sans-semibold text-sm text-ink mt-3">{t('Net versé')}</Text>
-                  {ov.earnings.paid.length === 0 ? (
-                    <Text className="font-sans text-xs text-muted mt-1">—</Text>
-                  ) : (
-                    ov.earnings.paid.map((e) => (
-                      <Text key={`pd-${e.currency ?? ''}`} className="font-serif-bold text-primary text-lg mt-1">
-                        {formatAmountInCurrency(e.amount, e.currency)}
-                      </Text>
-                    ))
-                  )}
-                </Card>
-              )}
-            </View>
-          </>
-        )}
-
-        {/* Consultations aujourd'hui */}
-        <View className="px-5">
-          <SectionTitle>{t("Consultations aujourd'hui")}</SectionTitle>
-          {today.length === 0 && !todayReq.loading && (
-            <Card className="mb-3">
-              <Text className="font-sans text-sm text-muted">{t("Rien de prévu aujourd'hui. Profitez-en pour mettre à jour vos dossiers.")}</Text>
-            </Card>
-          )}
-          {today.map((c) => (
-            <Card key={c.id} className="mb-3 flex-row items-center">
-              <Avatar initials={c.patient.initials} size={42} tone="light" />
-              <View className="flex-1 ml-3.5">
-                <Text className="font-sans-bold text-ink">
-                  {c.child ? `${c.child.firstName} ${c.child.lastName}` : `${c.patient.firstName} ${c.patient.lastName}`}
-                </Text>
-                <Text className="font-sans text-xs text-clay mt-0.5">
-                  {c.child ? `${t('Enfant')} · ${c.child.ageYears ?? '?'} ${t('ans')} · ` : ''}
-                  {c.dateLabel} · {typeLabel(c.type)}
-                </Text>
-              </View>
-              {statusBadge(c)}
-            </Card>
-          ))}
-        </View>
-
-        {/* Avis récents */}
-        <View className="px-5">
-          <SectionTitle>{t('Avis récents')}</SectionTitle>
-          {reviews && reviews.count > 0 && (
-            <Card className="mb-3">
-              <View className="flex-row items-center">
-                <Star size={20} color={colors.warning} fill={colors.warning} />
-                <Text className="font-serif-bold text-2xl text-ink ml-2">
-                  {reviews.average != null ? reviews.average.toFixed(1) : '—'}
-                </Text>
-                <Text className="font-sans text-xs text-muted ml-2">{reviews.count} {t('avis')}</Text>
-              </View>
-              <View className="mt-3">
-                {[5, 4, 3, 2, 1].map((n) => {
-                  const total = reviews.distribution.reduce((a, b) => a + b, 0) || 1;
-                  const pct = Math.round((reviews.distribution[n - 1] / total) * 100);
-                  return (
-                    <View key={n} className="flex-row items-center mb-1.5">
-                      <Text className="font-sans text-xs text-muted w-4">{n}</Text>
-                      <View className="flex-1 h-2 rounded-full bg-line mx-2 overflow-hidden">
-                        <View className="h-2 rounded-full" style={{ width: `${pct}%`, backgroundColor: colors.warning }} />
-                      </View>
-                      <Text className="font-sans text-xs text-muted w-8 text-right">{pct}%</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </Card>
-          )}
-          {reviews && reviews.recent.length === 0 && (
-            <Card className="mb-3">
-              <Text className="font-sans text-sm text-muted">
-                {t("Pas encore d'avis. Ils apparaîtront ici après vos premières consultations notées.")}
-              </Text>
-            </Card>
-          )}
-          {reviews?.recent.map((r) => (
-            <Card key={r.id} className="mb-3">
-              <Stars rating={r.rating} />
-              <Text className="font-serif text-ink text-base mt-2 leading-6">"{r.comment}"</Text>
-              <Text className="font-sans text-xs text-muted mt-2">
-                {r.author} · {r.date}
-              </Text>
-            </Card>
-          ))}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+          <Text className="font-sans text-ink mt-2" style={{ fontSize: 15, lineHeight: 22 }}>{r.comment}</Text>
+          <Text className="font-sans text-xs text-muted mt-2">{r.date}</Text>
+        </Panel>
+      ))}
+    </Screen>
   );
 }

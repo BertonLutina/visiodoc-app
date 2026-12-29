@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { CheckCircle2, ChevronLeft, CreditCard, Lock, Smartphone } from 'lucide-react-native';
+import { CheckCircle2, CreditCard, Lock, Smartphone } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { Button } from '@/components/ui';
+import { BigTitle, EmptyState, FilledCard, IconTile, Panel, Screen, TopBar } from '@/components/layout';
 import { appLocale, useT } from '@/i18n';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -144,130 +145,85 @@ export default function Subscription() {
     });
   };
 
+  const payButtons = prices && !loading ? (
+    <>
+      {isCdf ? <Button label={t('Payer par Mobile Money')} icon={Smartphone} loading={submitting} onPress={() => startPayment('mobile_money')} /> : null}
+      <Button
+        label={t('Payer par carte bancaire')}
+        icon={CreditCard}
+        variant={isCdf ? 'outline' : 'primary'}
+        disabled={isCdf && submitting}
+        loading={!isCdf && submitting}
+        onPress={() => startPayment('card')}
+      />
+    </>
+  ) : null;
+
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        {showBack ? (
-          <Pressable onPress={() => router.back()} className="p-1 mr-2" accessibilityRole="button" accessibilityLabel={t('Retour')}>
-            <ChevronLeft color={colors.ink} size={26} />
-          </Pressable>
-        ) : null}
-        <Text className="font-sans-bold text-lg text-ink">{t('Abonnement')}</Text>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, paddingBottom: 32 }}>
-        {loading ? (
-          <View className="py-12 items-center">
-            <ActivityIndicator color={colors.primary} />
-          </View>
-        ) : !prices ? (
-          <View className="items-center pt-4">
-            <View className="w-16 h-16 rounded-full bg-accent-50 items-center justify-center mb-5">
-              <Lock color={colors.accent} size={28} />
-            </View>
-            <Text className="font-sans text-base text-ink text-center" style={{ lineHeight: 24 }}>
-              {t("L'abonnement sera bientôt disponible dans l'application. Ton accès est limité en attendant.")}
-            </Text>
-          </View>
+    <Screen
+      tone="provider"
+      header={
+        showBack ? (
+          <TopBar title={t('Abonnement')} />
         ) : (
-          <View className="gap-4">
-            {active ? (
-              <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex-row items-center gap-3">
-                <CheckCircle2 color={colors.primary} size={24} />
-                <View className="flex-1">
-                  <Text className="font-sans-bold text-ink">
-                    {active.plan === 'annual' ? t('Abonnement annuel actif') : t('Abonnement mensuel actif')}
+          <Text className="font-sans-extrabold text-ink text-center" style={{ fontSize: 18, lineHeight: 48 }} accessibilityRole="header">{t('Abonnement')}</Text>
+        )
+      }
+      footer={
+        payButtons || showLogout ? (
+          <>
+            {payButtons}
+            {showLogout ? <Button label={t('Se déconnecter')} variant="ghost" small onPress={onLogout} /> : null}
+          </>
+        ) : undefined
+      }
+    >
+      {loading ? (
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 48 }} />
+      ) : !prices ? (
+        <EmptyState icon={Lock} title={t("L'abonnement sera bientôt disponible dans l'application. Ton accès est limité en attendant.")} />
+      ) : (
+        <>
+          {active ? (
+            <Panel className="mb-5 flex-row items-center">
+              <IconTile icon={CheckCircle2} color={colors.primary} bg="#E1F5EE" />
+              <View className="flex-1 ml-3">
+                <Text className="font-sans-extrabold text-ink" style={{ fontSize: 15.5 }}>
+                  {active.plan === 'annual' ? t('Abonnement annuel actif') : t('Abonnement mensuel actif')}
+                </Text>
+                {active.expiresAt ? (
+                  <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13.5 }}>
+                    {t("Valable jusqu'au {date}", { date: new Date(active.expiresAt).toLocaleDateString(appLocale()) })}
                   </Text>
-                  {active.expiresAt ? (
-                    <Text className="font-sans text-xs text-muted mt-0.5">
-                      {t("Valable jusqu'au {date}", {
-                        date: new Date(active.expiresAt).toLocaleDateString(appLocale()),
-                      })}
-                    </Text>
-                  ) : null}
+                ) : null}
+              </View>
+            </Panel>
+          ) : null}
+
+          <BigTitle text={t('Choisis ton forfait')} size={30} />
+
+          {(['monthly', 'annual'] as const).map((plan) => {
+            const price = formatMoney(plan === 'monthly' ? prices.monthly : prices.annual, country);
+            const on = selectedPlan === plan;
+            const fg = on ? 'text-white' : 'text-ink';
+            const body = (
+              <>
+                <View className="flex-row items-center justify-between">
+                  <Text className={`font-sans-extrabold ${fg}`} style={{ fontSize: 18 }}>{plan === 'monthly' ? t('Forfait mensuel') : t('Forfait annuel')}</Text>
+                  {on ? <CheckCircle2 color={colors.white} size={26} /> : <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#CFD8D4' }} />}
                 </View>
+                <Text className={`font-sans-extrabold mt-3 ${fg}`} style={{ fontSize: 32, letterSpacing: -0.9 }} numberOfLines={1} adjustsFontSizeToFit>{price}</Text>
+                <Text className={`font-sans-medium mt-0.5 ${on ? 'text-white' : 'text-muted'}`} style={{ fontSize: 14 }}>{plan === 'monthly' ? t('Renouvellement 30 jours') : t('Accès complet 12 mois')}</Text>
+              </>
+            );
+            return (
+              <View key={plan} className="mb-3" accessibilityState={{ selected: on }}>
+                {on ? <FilledCard onPress={() => setSelectedPlan(plan)}>{body}</FilledCard> : <Panel onPress={() => setSelectedPlan(plan)} style={{ padding: 18 }}>{body}</Panel>}
               </View>
-            ) : null}
-
-            <Text className="font-sans-bold text-base text-ink">{t('Choisis ton forfait')}</Text>
-
-            {(['monthly', 'annual'] as const).map((plan) => {
-              const price = plan === 'monthly' ? prices.monthly : prices.annual;
-              const selected = selectedPlan === plan;
-              return (
-                <Pressable
-                  key={plan}
-                  onPress={() => setSelectedPlan(plan)}
-                  className={`rounded-2xl border p-4 flex-row items-center justify-between ${
-                    selected ? 'bg-emerald-50 border-primary' : 'bg-surface border-line'
-                  }`}
-                >
-                  <View>
-                    <Text className="font-sans-bold text-base text-ink">
-                      {plan === 'monthly' ? t('Forfait mensuel') : t('Forfait annuel')}
-                    </Text>
-                    <Text className="font-sans text-xs text-muted mt-0.5">
-                      {plan === 'monthly' ? t('Renouvellement 30 jours') : t('Accès complet 12 mois')}
-                    </Text>
-                  </View>
-                  <Text className="font-sans-bold text-base text-primary">{formatMoney(price, country)}</Text>
-                </Pressable>
-              );
-            })}
-
-            {isCdf ? (
-              <View className="gap-3 mt-2">
-                <Pressable
-                  onPress={() => startPayment('mobile_money')}
-                  disabled={submitting}
-                  className="bg-primary rounded-2xl py-4 px-5 flex-row items-center justify-center gap-2"
-                >
-                  {submitting ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Smartphone color="#FFFFFF" size={18} />
-                      <Text className="font-sans-bold text-white text-base">
-                        {t('Payer par Mobile Money')}
-                      </Text>
-                    </>
-                  )}
-                </Pressable>
-
-                <Pressable
-                  onPress={() => startPayment('card')}
-                  disabled={submitting}
-                  className="bg-surface border border-line rounded-2xl py-3.5 px-5 flex-row items-center justify-center gap-2"
-                >
-                  <CreditCard color={colors.ink} size={18} />
-                  <Text className="font-sans-bold text-ink text-sm">{t('Payer par carte bancaire')}</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                onPress={() => startPayment('card')}
-                disabled={submitting}
-                className="bg-primary rounded-2xl py-4 px-5 flex-row items-center justify-center gap-2 mt-2"
-              >
-                {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <>
-                    <CreditCard color="#FFFFFF" size={18} />
-                    <Text className="font-sans-bold text-white text-base">{t('Payer par carte bancaire')}</Text>
-                  </>
-                )}
-              </Pressable>
-            )}
-          </View>
-        )}
-
-        {showLogout ? (
-          <Pressable onPress={onLogout} className="py-4 items-center mt-6" accessibilityRole="button">
-            <Text className="font-sans-bold text-muted">{t('Se déconnecter')}</Text>
-          </Pressable>
-        ) : null}
-      </ScrollView>
+            );
+          })}
+        </>
+      )}
 
       <MobileMoneyModal
         visible={mmSubscriptionId !== null}
@@ -281,6 +237,6 @@ export default function Subscription() {
         }}
         onSwitchToCard={switchToCardFromModal}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }

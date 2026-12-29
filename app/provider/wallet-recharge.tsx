@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Coins } from 'lucide-react-native';
+import { Coins } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { shadows } from '@/theme/tones';
+import { Button, ErrorNote } from '@/components/ui';
+import { EmptyState, ListRow, Panel, Screen, SectionHeader, TopBar } from '@/components/layout';
 import { useT } from '@/i18n';
 import { useAuth } from '@/contexts/AuthContext';
 import { MobileMoneyModal } from '@/components/MobileMoneyModal';
@@ -43,72 +45,48 @@ export default function WalletRechargeScreen() {
     : null;
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2" accessibilityRole="button" accessibilityLabel={t('Retour')}>
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t("Recharger mes appels IA")}</Text>
-      </View>
+    <Screen
+      tone="provider"
+      header={<TopBar title={t("Recharger mes appels IA")} />}
+      footer={
+        total && 'amount' in total ? (
+          <Button label={`${t('Payer')} ${total.amount.toLocaleString('fr-FR')} ${total.currency}`} arrow onPress={() => setShowMobileMoney(true)} />
+        ) : undefined
+      }
+    >
+      {loading ? (
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 32 }} />
+      ) : !price ? (
+        <EmptyState icon={Coins} title={t("Le tarif de recharge n'est pas disponible pour le moment.")} />
+      ) : (
+        <>
+          <Panel style={{ paddingVertical: 5 }}>
+            <ListRow icon={Coins} title={`${price.unitPrice.toLocaleString('fr-FR')} ${price.priceCurrency}`} sub={t("Tarif unitaire par appel")} />
+          </Panel>
 
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
-        {loading ? (
-          <ActivityIndicator color={colors.accent} className="mt-8" />
-        ) : !price ? (
-          <Text className="font-sans text-sm text-muted text-center mt-8">
-            {t("Le tarif de recharge n'est pas disponible pour le moment.")}
-          </Text>
-        ) : (
-          <>
-            <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-5">
-              <View className="flex-row items-center mb-1">
-                <Coins color={colors.accent} size={18} />
-                <Text className="font-sans-bold text-sm text-ink ml-2">
-                  {t("Tarif unitaire par appel")}
-                </Text>
-              </View>
-              <Text className="font-sans-bold text-xl text-emerald-700">
-                {price.unitPrice.toLocaleString('fr-FR')} {price.priceCurrency}
-              </Text>
-            </View>
-
-            <Text className="font-sans-semibold text-sm text-ink mb-3">
-              {t("Choisis un forfait d'appels")}
-            </Text>
-            <View className="flex-row flex-wrap gap-2.5 mb-6">
-              {QUANTITIES.map((q) => {
-                const selected = quantity === q;
-                return (
+          <SectionHeader title={t("Choisis un forfait d'appels")} />
+          <View className="flex-row flex-wrap" style={{ margin: -5 }}>
+            {QUANTITIES.map((q) => {
+              const on = quantity === q;
+              return (
+                <View key={q} style={{ width: `${100 / 3}%`, padding: 5 }}>
                   <Pressable
-                    key={q}
                     onPress={() => setQuantity(q)}
-                    className={`px-4 py-3 rounded-xl border ${
-                      selected ? 'bg-emerald-50 border-emerald-600' : 'bg-white border-slate-200'
-                    }`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    className="items-center justify-center"
+                    style={[{ minHeight: 100, borderRadius: 24, backgroundColor: on ? colors.accent : colors.white }, shadows.card]}
                   >
-                    <Text className={`font-sans-bold text-sm ${selected ? 'text-emerald-800' : 'text-ink'}`}>
-                      {q} {t('appels')}
-                    </Text>
+                    <Text className={`font-sans-extrabold ${on ? 'text-white' : 'text-ink'}`} style={{ fontSize: 28 }}>{q}</Text>
+                    <Text className={`font-sans-semibold ${on ? 'text-white' : 'text-muted'}`} style={{ fontSize: 13 }}>{t('appels')}</Text>
                   </Pressable>
-                );
-              })}
-            </View>
-
-            {total && 'amount' in total ? (
-              <Pressable
-                onPress={() => setShowMobileMoney(true)}
-                className="bg-emerald-600 rounded-xl py-3.5 items-center"
-              >
-                <Text className="font-sans-bold text-base text-white">
-                  {t('Payer')} {total.amount.toLocaleString('fr-FR')} {total.currency}
-                </Text>
-              </Pressable>
-            ) : total && 'error' in total ? (
-              <Text className="font-sans text-sm text-red-700 text-center">{total.error}</Text>
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+                </View>
+              );
+            })}
+          </View>
+          {total && 'error' in total ? <ErrorNote className="mt-5">{total.error}</ErrorNote> : null}
+        </>
+      )}
 
       <MobileMoneyModal
         visible={showMobileMoney}
@@ -126,6 +104,6 @@ export default function WalletRechargeScreen() {
           router.back();
         }}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }

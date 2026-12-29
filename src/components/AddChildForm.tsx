@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { Button, Field } from '@/components/ui';
+import { Button, ErrorNote, Field } from '@/components/ui';
+import { Panel, useTone } from '@/components/layout';
 import { DateField } from '@/components/DateField';
 import { GenderField } from '@/components/GenderField';
 import { colors } from '@/theme/colors';
@@ -16,6 +17,7 @@ import type { Gender } from '@/services/registration';
 import { useT } from '@/i18n';
 
 function CheckRow({ checked, onToggle, label }: { checked: boolean; onToggle: () => void; label: string }) {
+  const c = useTone();
   return (
     <Pressable
       onPress={onToggle}
@@ -24,11 +26,10 @@ function CheckRow({ checked, onToggle, label }: { checked: boolean; onToggle: ()
       className="flex-row items-start mb-3"
     >
       <View
-        className={`w-6 h-6 rounded-md border items-center justify-center mr-3 mt-0.5 ${
-          checked ? 'bg-primary border-primary' : 'bg-surface border-line'
-        }`}
+        className="items-center justify-center mr-3"
+        style={{ width: 28, height: 28, borderRadius: 9, borderWidth: checked ? 0 : 1.5, borderColor: '#CFD8D4', backgroundColor: checked ? c.main : colors.white }}
       >
-        {checked ? <Check color={colors.white} size={16} strokeWidth={3} /> : null}
+        {checked ? <Check color={colors.white} size={18} strokeWidth={3} /> : null}
       </View>
       <Text className="flex-1 font-sans text-sm text-ink">{label}</Text>
     </Pressable>
@@ -99,11 +100,11 @@ export function AddChildForm({ onAdded, onCancel }: { onAdded: (childId: string)
 
   return (
     <View>
-      <View className="bg-sand rounded-2xl px-4 py-3 mb-4">
-        <Text className="font-sans text-xs text-ink">
+      <Panel tint="soft" className="mb-5" style={{ borderRadius: 20, padding: 14 }}>
+        <Text className="font-sans-medium text-ink" style={{ fontSize: 13, lineHeight: 19 }}>
           {t("Un enfant est rattaché à un seul compte. L'autre parent doit créer sa propre fiche : l'historique de chaque fiche reste séparé.")}
         </Text>
-      </View>
+      </Panel>
 
       <Field label={t("Prénom de l'enfant")} value={firstName} onChangeText={setFirstName} maxLength={80} autoCapitalize="words" />
       <Field label={t("Nom de l'enfant")} value={lastName} onChangeText={setLastName} maxLength={80} autoCapitalize="words" />
@@ -117,7 +118,9 @@ export function AddChildForm({ onAdded, onCancel }: { onAdded: (childId: string)
         className="mb-4"
       />
       <GenderField value={gender} onChange={setGender} />
+      <View className="flex-row" style={{ gap: 12 }}>
       <Field
+        className="flex-1"
         label={t('Poids (kg), facultatif')}
         value={weight}
         onChangeText={setWeight}
@@ -125,14 +128,16 @@ export function AddChildForm({ onAdded, onCancel }: { onAdded: (childId: string)
         placeholder="18,5"
       />
       <Field
+        className="flex-1"
         label={t('Taille (cm), facultatif')}
         value={height}
         onChangeText={setHeight}
         keyboardType="decimal-pad"
         placeholder="110"
       />
+      </View>
       {warning ? (
-        <View className="bg-amber-50 rounded-2xl px-4 py-3 mb-4">
+        <View className="px-4 py-3 mb-4" style={{ backgroundColor: '#FFF4E5', borderRadius: 20 }}>
           <Text className="font-sans text-xs text-amber-700">{warning}</Text>
         </View>
       ) : null}
@@ -148,13 +153,9 @@ export function AddChildForm({ onAdded, onCancel }: { onAdded: (childId: string)
         label={t("J'accepte que les données de santé de mon enfant soient traitées par VisioDoc et partagées avec le médecin consulté")}
       />
 
-      {error ? (
-        <Text accessibilityRole="alert" className="font-sans-medium text-sm text-danger mb-3">
-          {error}
-        </Text>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
 
-      <Button label={t("Enregistrer l'enfant")} onPress={save} loading={saving} disabled={saving} />
+      <Button label={t("Enregistrer l'enfant")} onPress={save} loading={saving} disabled={saving} arrow />
       {onCancel ? <Button label={t('Annuler')} variant="ghost" className="mt-2" onPress={onCancel} /> : null}
     </View>
   );

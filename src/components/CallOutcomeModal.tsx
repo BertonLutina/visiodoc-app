@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import { Alert, Modal, Text, View } from 'react-native';
+import { Check } from 'lucide-react-native';
+import { Button } from '@/components/ui';
+import { BigTitle, ToneProvider } from '@/components/layout';
 import { noShowAvailableAt, noShowButtonState } from '@/utils/noShowAvailableAt';
 import { showAbsentChoice } from '@/utils/nextConsultation';
 import { useT } from '@/i18n';
@@ -37,47 +40,35 @@ export function CallOutcomeModal({ visible, scheduledAt, startedAt, patientJoine
       : t('Disponible dans {n} min', { n: state.minutes });
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => {}}>
-      <View className="flex-1 items-center justify-center bg-black/60 px-6">
-        <View className="w-full rounded-2xl bg-white p-5">
-          <Text className="font-serif-bold text-xl text-ink">{t("Fin de l'appel")}</Text>
-          <Text className="mt-1 mb-4 text-ink/70">{t('Que veux-tu faire de cette consultation ?')}</Text>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => {}}>
+      <ToneProvider tone="provider">
+        <View className="flex-1 justify-end" style={{ backgroundColor: 'rgba(11,42,34,0.62)' }}>
+          <View style={{ backgroundColor: '#F8FBFA', borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 36 }}>
+            <View className="self-center rounded-full mb-5" style={{ width: 44, height: 5, backgroundColor: '#CFD8D4' }} />
+            <BigTitle center bold={t("Fin de l'appel")} sub={t('Que veux-tu faire de cette consultation ?')} size={28} className="mb-6" />
 
-          <Pressable
-            onPress={() =>
-              Alert.alert(t('Terminer la consultation ?'), t('Tu confirmes la fin de la consultation ?'), [
-                { text: t('Non'), style: 'cancel' },
-                { text: t('Oui'), onPress: onEnd },
-              ])
-            }
-            accessibilityRole="button"
-            className="mb-2 items-center rounded-xl bg-accent py-3 active:opacity-80"
-          >
-            <Text className="font-semibold text-white">{t('Terminer la consultation')}</Text>
-          </Pressable>
+            <Button
+              label={t('Terminer la consultation')}
+              icon={Check}
+              onPress={() =>
+                Alert.alert(t('Terminer la consultation ?'), t('Tu confirmes la fin de la consultation ?'), [
+                  { text: t('Non'), style: 'cancel' },
+                  { text: t('Oui'), onPress: onEnd },
+                ])
+              }
+            />
 
-          {showAbsent ? (
-          <Pressable
-            onPress={state.enabled ? onAbsent : undefined}
-            disabled={!state.enabled}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !state.enabled }}
-            className={`mb-2 items-center rounded-xl border py-3 ${
-              state.enabled ? 'border-accent active:opacity-80' : 'border-gray-200 bg-gray-100'
-            }`}
-          >
-            <Text className={`font-semibold ${state.enabled ? 'text-accent' : 'text-gray-400'}`}>
-              {t('Le patient est absent')}
-            </Text>
-            {hint ? <Text className="mt-0.5 text-xs text-gray-500">{hint}</Text> : null}
-          </Pressable>
-          ) : null}
+            {showAbsent ? (
+              <>
+                <Button label={t('Le patient est absent')} variant="outline" className="mt-3" disabled={!state.enabled} onPress={state.enabled ? onAbsent : undefined} />
+                {hint ? <Text className="font-sans-semibold text-xs text-muted text-center mt-2">{hint}</Text> : null}
+              </>
+            ) : null}
 
-          <Pressable onPress={onLater} accessibilityRole="button" className="items-center rounded-xl py-3 active:opacity-70">
-            <Text className="font-semibold text-ink">{t('Revenir plus tard')}</Text>
-          </Pressable>
+            <Button label={t('Revenir plus tard')} variant="ghost" className="mt-2" onPress={onLater} />
+          </View>
         </View>
-      </View>
+      </ToneProvider>
     </Modal>
   );
 }

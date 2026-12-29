@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { CalendarClock, Clock, FileText, Video } from 'lucide-react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Avatar, Badge, Card } from '@/components/ui';
-import { colors } from '@/theme/colors';
+import { Avatar, Badge, Button } from '@/components/ui';
+import { BigTitle, Chips, EmptyState, Panel, Screen } from '@/components/layout';
 import { isProviderAbsent, providerAbsentLabel, typeLabel } from '@/utils/format';
 import { canStartConsultation, canWriteReport } from '@/utils/canStart';
 import { clockTime } from '@/utils/nextConsultation';
@@ -30,15 +29,16 @@ function Row({ c, canStart }: { c: ProviderConsultation; canStart: boolean }) {
   const showStart = canStart && canStartConsultation(c.rawStatus);
   // Rapport : seulement quand le patient s'est connecté (en cours ou terminée).
   const canWrite = canWriteReport(c.rawStatus);
+  const startLabel = startable || win.phase !== 'before' || !c.scheduledAt ? t('Démarrer') : t('Disponible à {time}', { time: clockTime(c.scheduledAt) });
   return (
-    <Card className="mb-3">
+    <Panel className="mb-3">
       <View className="flex-row items-center">
-        <Avatar initials={c.patient.initials} size={42} tone="light" />
-        <View className="flex-1 ml-3.5">
-          <Text className="font-sans-bold text-ink">
+        <Avatar initials={c.patient.initials} size={56} />
+        <View className="flex-1 mx-3">
+          <Text className="font-sans-extrabold text-ink" style={{ fontSize: 16.5 }}>
             {c.child ? `${c.child.firstName} ${c.child.lastName}` : `${c.patient.firstName} ${c.patient.lastName}`}
           </Text>
-          <Text className="font-sans text-xs text-muted mt-0.5">{c.reason}</Text>
+          {c.reason ? <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13.5 }}>{c.reason}</Text> : null}
         </View>
         {unpaid ? (
           <Badge label={t('Paiement en attente')} tone="amber" />
@@ -54,9 +54,9 @@ function Row({ c, canStart }: { c: ProviderConsultation; canStart: boolean }) {
           <Badge label={c.status === 'pending' ? t('En attente') : t('Confirmée')} tone={c.status === 'pending' ? 'amber' : 'green'} />
         )}
       </View>
-      <Text className="font-sans-semibold text-sm text-clay mt-3">
-        {c.dateLabel} · {typeLabel(c.type)} · {c.durationMin} {t('min')}
-      </Text>
+      <Panel tint="soft" className="mt-3.5" style={{ borderRadius: 18, padding: 13 }}>
+        <Text className="font-sans-bold text-clay" style={{ fontSize: 14.5 }}>{c.dateLabel} · {typeLabel(c.type)} · {c.durationMin} {t('min')}</Text>
+      </Panel>
       {c.child && !['cancelled', 'no_show'].includes(c.rawStatus ?? '') ? (
         <ChildConsultationInfo
           child={c.child}
@@ -65,34 +65,15 @@ function Row({ c, canStart }: { c: ProviderConsultation; canStart: boolean }) {
         />
       ) : null}
       {(showStart || canWrite) && (
-        <View className="flex-row mt-3">
-          {showStart && (
-            <Pressable
-              onPress={() => launchProviderCall(c)}
-              disabled={!startable}
-              accessibilityState={{ disabled: !startable }}
-              className={`flex-1 rounded-2xl py-3.5 items-center mr-2 ${startable ? 'bg-accent' : 'bg-line'}`}
-            >
-              <Text className={`font-sans-bold ${startable ? 'text-white' : 'text-muted'}`}>{startable || win.phase !== 'before' || !c.scheduledAt ? t('Démarrer') : t('Disponible à {time}', { time: clockTime(c.scheduledAt) })}</Text>
-            </Pressable>
-          )}
-          {canWrite && (
-            <Pressable
-              onPress={() => router.push(`/provider/consultation-report/${c.id}`)}
-              className="flex-1 border border-line rounded-2xl py-3.5 items-center bg-surface"
-              accessibilityRole="button"
-            >
-              <Text className="text-ink font-sans-bold">{t('Notes')}</Text>
-            </Pressable>
-          )}
+        <View className="flex-row mt-3.5" style={{ gap: 10 }}>
+          {showStart && <Button small className="flex-1" icon={startable ? Video : Clock} label={startLabel} disabled={!startable} onPress={() => launchProviderCall(c)} />}
+          {canWrite && <Button small className="flex-1" variant="outline" icon={FileText} label={t('Notes')} onPress={() => router.push(`/provider/consultation-report/${c.id}`)} />}
         </View>
       )}
       {showStart && !!winMessage && (
-        <Text className={`font-sans-semibold text-xs mt-2 ${win.phase === 'before' ? 'text-muted' : 'text-danger'}`}>
-          {winMessage}
-        </Text>
+        <Text className={`font-sans-semibold text-xs mt-2.5 ${win.phase === 'before' ? 'text-muted' : 'text-danger'}`}>{winMessage}</Text>
       )}
-    </Card>
+    </Panel>
   );
 }
 
@@ -129,37 +110,13 @@ export default function ProviderConsultations() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="px-5 pt-2">
-        <Text className="font-serif-bold text-3xl text-ink mb-4" style={{ letterSpacing: -0.3 }}>
-          {t('Mes consultations')}
-        </Text>
-        <View className="flex-row bg-surface border border-line rounded-2xl p-1">
-          {tabs.map((tb) => (
-            <Pressable
-              key={tb.key}
-              onPress={() => setTab(tb.key)}
-              className={`flex-1 py-2.5 rounded-xl items-center ${tab === tb.key ? 'bg-accent' : ''}`}
-            >
-              <Text className={`text-sm font-sans-bold ${tab === tb.key ? 'text-white' : 'text-muted'}`}>
-                {t(tb.label)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      <KeyboardForm
-        contentContainerStyle={{ padding: 20, paddingTop: 12 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} />
-        }
-      >
-        {data.map((c) => (
-          <Row key={c.id} c={c} canStart={tab !== 'past'} />
-        ))}
-        {data.length === 0 && <Text className="text-center font-sans text-muted mt-10">{t('Aucune consultation.')}</Text>}
-      </KeyboardForm>
-    </SafeAreaView>
+    <Screen tone="provider" tabs form refreshing={refreshing} onRefresh={onRefresh}>
+      <BigTitle text={t('Mes consultations')} />
+      <Chips items={tabs.map((tb) => ({ key: tb.key, label: t(tb.label) }))} value={tab} onChange={setTab} />
+      {data.map((c) => (
+        <Row key={c.id} c={c} canStart={tab !== 'past'} />
+      ))}
+      {data.length === 0 && <EmptyState icon={CalendarClock} title={t('Aucune consultation.')} />}
+    </Screen>
   );
 }

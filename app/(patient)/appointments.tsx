@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
+import { Calendar, MessageCircle, Phone, Smartphone, Video } from 'lucide-react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar, Badge, Button, Card } from '@/components/ui';
+import { Avatar, Badge, Button } from '@/components/ui';
+import { BigTitle, Chips, EmptyState, Panel, Screen } from '@/components/layout';
 import { colors } from '@/theme/colors';
 import { formatMoney, isProviderAbsent, providerAbsentLabel, typeLabel } from '@/utils/format';
 import { getCountry, type CountryConfig } from '@/config/countries';
@@ -67,61 +68,49 @@ function Row({
   // `pending_payment` : réservée mais pas payée → jamais présentée comme confirmée ni rejoignable.
   const sb = c.awaitingPayment ? { label: 'Paiement en attente', tone: 'amber' as const } : statusBadge[c.status];
   // Médecin absent ([MOB-1611-1]) : annulée par le serveur, patient remboursé en avoir (libellé du guide).
+  const TypeIcon = c.type === 'chat' ? MessageCircle : c.type === 'phone' ? Phone : Video;
   const badgeLabel = isProviderAbsent(c.status, c.cancelReason) ? providerAbsentLabel() : t(sb.label);
+  const when = [c.dateLabel, `${c.durationMin} ${t('min')}`].join(' · ');
   return (
-    <Card className="mb-3">
+    <Panel className="mb-3">
       <View className="flex-row items-center">
-        <Avatar initials={c.doctor.initials} size={44} tone="light" />
-        <View className="flex-1 ml-3.5">
-          <Text className="font-sans-bold text-ink">
+        <Avatar initials={c.doctor.initials} uri={c.doctor.avatarUrl} size={56} />
+        <View className="flex-1 ml-3">
+          <Text className="font-sans-extrabold text-ink" style={{ fontSize: 16.5 }}>
             Dr. {c.doctor.firstName} {c.doctor.lastName}
           </Text>
-          <Text className="font-sans text-xs text-muted mt-0.5">{c.doctor.specialty}</Text>
+          <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13.5 }}>
+            {c.doctor.specialty}
+            {c.childFirstName ? ` · ${t('Pour : {name}', { name: c.childFirstName })}` : ''}
+          </Text>
         </View>
       </View>
       {/* Statut (et mention « remboursé en avoir ») sous l'identité, jamais tassés dans la colonne du nom. */}
-      <View className="flex-row flex-wrap items-center mt-2.5">
+      <View className="flex-row flex-wrap items-center mt-3">
         <Badge label={badgeLabel} tone={sb.tone} />
       </View>
-      {c.childFirstName ? (
-        <Text className="font-sans-semibold text-sm text-ink mt-3">{t('Pour : {name}', { name: c.childFirstName })}</Text>
-      ) : null}
-      <Text className="font-sans-semibold text-sm text-clay mt-3">{c.dateLabel}</Text>
-      <Text className="font-sans text-sm text-muted mt-0.5">
-        {typeLabel(c.type)} · {c.durationMin} {t('min')} · {formatMoney(c.fee, country)}
-      </Text>
+      <Panel tint={c.awaitingPayment ? 'warning' : 'soft'} className="mt-3 flex-row items-center" style={{ borderRadius: 18, padding: 12 }}>
+        <TypeIcon color={c.awaitingPayment ? '#8A4B08' : colors.primary} size={19} />
+        <View className="flex-1 ml-2.5">
+          <Text className="font-sans-bold text-ink" style={{ fontSize: 14.5 }}>{when}</Text>
+          <Text className="font-sans-medium text-muted" style={{ fontSize: 13 }}>{typeLabel(c.type)} · {formatMoney(c.fee, country)}</Text>
+        </View>
+      </Panel>
       {supportRef && (
-        <Text className="font-sans-semibold text-xs text-amber-600 mt-3">
+        <Text className="font-sans-bold text-xs mt-3" style={{ color: '#8A4B08' }}>
           {t('Paiement reçu, contacte le support')} ({t('réf.')} {supportRef})
         </Text>
       )}
       {canPay && (
-        <Button
-          label={t('Payer maintenant')}
-          className="mt-3"
-          loading={paying}
-          disabled={paying}
-          onPress={() => onPay(c)}
-        />
+        <Button label={t('Payer maintenant')} icon={Smartphone} className="mt-3" loading={paying} disabled={paying} onPress={() => onPay(c)} />
       )}
       {joinable && c.status !== 'pending' && !c.awaitingPayment && (
-        <Button
-          label={t('Rejoindre la consultation')}
-          className="mt-3"
-          onPress={() => router.push(`/call/${c.roomId ?? c.id}`)}
-        />
+        <Button label={t('Rejoindre la consultation')} icon={Video} className="mt-3" onPress={() => router.push(`/call/${c.roomId ?? c.id}`)} />
       )}
       {canCancel && (
-        <Button
-          label={t('Annuler la consultation')}
-          variant="outline"
-          className="mt-3"
-          loading={cancelling}
-          disabled={cancelling}
-          onPress={() => onCancel(c)}
-        />
+        <Button label={t('Annuler la consultation')} variant="ghost" small className="mt-1.5" loading={cancelling} disabled={cancelling} onPress={() => onCancel(c)} />
       )}
-    </Card>
+    </Panel>
   );
 }
 
@@ -292,53 +281,36 @@ export default function Appointments() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="px-5 pt-2">
-        <Text className="font-serif-bold text-3xl text-ink mb-4" style={{ letterSpacing: -0.3 }}>
-          {t('Mes consultations')}
-        </Text>
-        <View className="flex-row bg-surface border border-line rounded-2xl p-1 mb-2">
-          {(['upcoming', 'past'] as const).map((k) => (
-            <Pressable
-              key={k}
-              onPress={() => setTab(k)}
-              className={`flex-1 py-2.5 rounded-xl items-center ${tab === k ? 'bg-primary' : ''}`}
-            >
-              <Text className={`font-sans-bold ${tab === k ? 'text-white' : 'text-muted'}`}>
-                {k === 'upcoming' ? t('À venir') : t('Passées')}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{ padding: 20, paddingTop: 12 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
-        }
-      >
-        {data.map((c) => (
-          <Row
-            key={c.id}
-            c={c}
-            joinable={tab === 'upcoming'}
-            country={country}
-            onPay={onPay}
-            paying={payingId === c.id}
-            canPay={canPayNow(c, Date.now(), attemptIds.has(c.id))}
-            canCancel={tab === 'upcoming' && canPatientCancel(c, Date.now())}
-            onCancel={onCancel}
-            cancelling={cancellingId === c.id}
-            supportRef={supportRefs[c.id]}
-          />
-        ))}
-        {data.length === 0 && (
-          <Text className="text-center font-sans text-muted mt-10">
-            {tab === 'upcoming' ? t('Aucune consultation à venir.') : t('Aucune consultation passée.')}
-          </Text>
-        )}
-      </ScrollView>
+    <Screen tabs refreshing={refreshing} onRefresh={onRefresh}>
+      <BigTitle text={t('Mes consultations')} />
+      <Chips
+        items={[
+          { key: 'upcoming', label: t('À venir') },
+          { key: 'past', label: t('Passées') },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {data.map((c) => (
+        <Row
+          key={c.id}
+          c={c}
+          joinable={tab === 'upcoming'}
+          country={country}
+          onPay={onPay}
+          paying={payingId === c.id}
+          canPay={canPayNow(c, Date.now(), attemptIds.has(c.id))}
+          canCancel={tab === 'upcoming' && canPatientCancel(c, Date.now())}
+          onCancel={onCancel}
+          cancelling={cancellingId === c.id}
+          supportRef={supportRefs[c.id]}
+        />
+      ))}
+      {data.length === 0 && (
+        <EmptyState icon={Calendar} title={tab === 'upcoming' ? t('Aucune consultation à venir.') : t('Aucune consultation passée.')}>
+          {tab === 'upcoming' ? <Button label={t('Trouver un praticien')} arrow onPress={() => router.push('/(patient)/doctors')} /> : null}
+        </EmptyState>
+      )}
 
       <MobileMoneyModal
         visible={mmConsultation !== null}
@@ -364,6 +336,6 @@ export default function Appointments() {
           });
         }}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Link } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Field, ScreenTitle } from '@/components/ui';
+import { Link, router } from 'expo-router';
+import { FileText, Mail } from 'lucide-react-native';
+import { Button, ErrorNote, Field } from '@/components/ui';
+import { BackButton, BigTitle, Screen } from '@/components/layout';
 import { Autocomplete } from '@/components/Autocomplete';
 import { CountryPicker } from '@/components/CountryPicker';
 import { PhoneField } from '@/components/PhoneField';
@@ -16,8 +16,6 @@ import { passwordIssue } from '@/services/passwordPolicy';
 import { authErrorMessage } from '@/utils/authError';
 import { LegalNotice } from '@/components/LegalConsent';
 import { useAuth } from '@/contexts/AuthContext';
-import { colors } from '@/theme/colors';
-import { BrandGlyph } from '@/components/BrandGlyph';
 import { useT } from '@/i18n';
 
 export default function RegisterProvider() {
@@ -65,26 +63,23 @@ export default function RegisterProvider() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        <View className="items-center mb-7 mt-2">
-          <View className="w-14 h-14 rounded-3xl bg-accent items-center justify-center mb-4">
-            <BrandGlyph size={36} color={colors.white} cameraColor={colors.accent} />
-          </View>
-          <ScreenTitle center>{t('Inscription praticien')}</ScreenTitle>
-          <Text className="font-sans text-base text-muted mt-2">{t('Professionnel de santé')}</Text>
-        </View>
+    <Screen
+      form
+      tone="provider"
+      header={<View className="flex-row"><BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} /></View>}
+    >
+      <BigTitle text={t('Inscription praticien')} sub={t('Professionnel de santé')} className="mt-2 mb-6" />
 
         {done ? (
-          <View className="bg-amber-50 border border-amber-200 rounded-3xl p-6 items-center">
-            <Text className="font-sans-bold text-amber-700 text-center mb-1">
+          <View className="p-6 items-center" style={{ backgroundColor: '#FFF4E5', borderRadius: 26 }}>
+            <Text className="font-sans-bold text-amber-800 text-center mb-1">
               {t('⏳ Compte en cours de validation')}
             </Text>
-            <Text className="font-sans text-amber-700 text-sm text-center leading-5">
+            <Text className="font-sans text-amber-800 text-sm text-center leading-5">
               {t('Notre équipe vérifie vos informations. Vous recevrez un email de confirmation sous 24-48h.')}
             </Text>
             {specialtyWarning ? (
-              <Text testID="specialty-warning" className="font-sans-semibold text-amber-700 text-sm text-center leading-5 mt-3">
+              <Text testID="specialty-warning" className="font-sans-semibold text-amber-800 text-sm text-center leading-5 mt-3">
                 {t('Ta spécialité doit être validée par un administrateur.')}
               </Text>
             ) : null}
@@ -94,8 +89,10 @@ export default function RegisterProvider() {
           </View>
         ) : (
           <>
-            <Field label={t('Prénom')} placeholder="Amara" value={form.firstName} onChangeText={set('firstName')} />
-            <Field label={t('Nom')} placeholder="Diallo" value={form.lastName} onChangeText={set('lastName')} />
+            <View className="flex-row" style={{ gap: 12 }}>
+              <Field className="flex-1" label={t('Prénom')} placeholder="Amara" value={form.firstName} onChangeText={set('firstName')} />
+              <Field className="flex-1" label={t('Nom')} placeholder="Diallo" value={form.lastName} onChangeText={set('lastName')} />
+            </View>
             <GenderField value={gender} onChange={setGender} />
             <Field
               label={t('Email professionnel')}
@@ -104,6 +101,7 @@ export default function RegisterProvider() {
               keyboardType="email-address"
               value={form.email}
               onChangeText={set('email')}
+              icon={Mail}
             />
             <PhoneField label={t('Téléphone (facultatif)')} onChange={set('phone')} />
             <CountryPicker label={t('Visiodoc du compte')} value={countryCode} onSelect={(c) => setCountryCode(c.code)} />
@@ -127,14 +125,11 @@ export default function RegisterProvider() {
               placeholder="SN-MG-2019-0042"
               value={form.licenseNumber}
               onChangeText={set('licenseNumber')}
+              icon={FileText}
             />
             <PasswordField label={t('Mot de passe')} value={form.password} onChangeText={set('password')} />
 
-            {errorMsg ? (
-              <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-                <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-              </View>
-            ) : null}
+            <ErrorNote>{errorMsg}</ErrorNote>
 
             <Button
               label={t('Créer mon compte')}
@@ -142,6 +137,7 @@ export default function RegisterProvider() {
               loading={loading}
               disabled={passwordIssue(form.password) !== null || !gender || !form.city.trim()}
               onPress={onSubmit}
+              arrow
               className="mt-2"
             />
             <LegalNotice className="mt-3" />
@@ -157,7 +153,6 @@ export default function RegisterProvider() {
             </View>
           </>
         )}
-      </KeyboardForm>
-    </SafeAreaView>
+    </Screen>
   );
 }

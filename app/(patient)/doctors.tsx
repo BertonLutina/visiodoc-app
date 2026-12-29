@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Switch, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search } from 'lucide-react-native';
-import { DoctorCard } from '@/components/DoctorCard';
+import { Baby, Search } from 'lucide-react-native';
+import { BigTitle, Chips, EmptyState, ListRow, Panel, Screen, SearchField } from '@/components/layout';
+import { DoctorCard, DoctorGrid, DoctorTile } from '@/components/DoctorCard';
+import type { Doctor } from '@/types';
 import { colors } from '@/theme/colors';
 import { getCountry } from '@/config/countries';
 import { useAuth } from '@/contexts/AuthContext';
@@ -38,72 +39,50 @@ export default function DoctorsSearch() {
     });
   }, [active, query, doctors]);
 
-  return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="px-5 pt-2 pb-2">
-        <Text className="font-serif-bold text-3xl text-ink mb-4" style={{ letterSpacing: -0.3 }}>
-          {t('Trouver un praticien')}
-        </Text>
-        <View className="flex-row items-center border border-line rounded-2xl px-4 py-1 bg-surface mb-4">
-          <Search color={colors.muted} size={18} />
-          <TextInput
-            placeholder={t('Spécialité, nom, ville...')}
-            placeholderTextColor={colors.muted}
-            value={query}
-            onChangeText={setQuery}
-            className="flex-1 ml-2 py-3 text-base text-ink"
-            style={{ fontFamily: 'Mulish_400Regular' }}
-          />
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <Pressable
-            onPress={() => setChildrenOnly((v) => !v)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: childrenOnly }}
-            className={`px-4 py-2 rounded-full mr-2 ${childrenOnly ? 'bg-primary' : 'bg-surface border border-line'}`}
-          >
-            <Text className={`text-sm font-sans-semibold ${childrenOnly ? 'text-white' : 'text-muted'}`}>
-              {t('Consultations pour enfants')}
-            </Text>
-          </Pressable>
-          {filters.map((f) => {
-            const on = f === active;
-            return (
-              <Pressable
-                key={f}
-                onPress={() => setActive(f)}
-                className={`px-4 py-2 rounded-full mr-2 ${on ? 'bg-primary' : 'bg-surface border border-line'}`}
-              >
-                <Text className={`text-sm font-sans-semibold ${on ? 'text-white' : 'text-muted'}`}>{t(f)}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
+  const card = (d: Doctor) => ({ doctor: d, country, signedIn, onPress: () => router.push(`/doctor/${d.id}`) });
 
-      <ScrollView
-        contentContainerStyle={{ padding: 20, paddingTop: 12 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
-        }
-      >
-        {!loading && list.some((d) => shouldHideCommercialInfo(d.fee, signedIn)) && (
-          <SignInForPricing signedIn={signedIn} className="mb-3" />
-        )}
-        {list.map((d) => (
-          <DoctorCard
-            key={d.id}
-            doctor={d}
-            country={country}
-            signedIn={signedIn}
-            onPress={() => router.push(`/doctor/${d.id}`)}
-          />
-        ))}
-        {loading && <Text className="text-center text-muted mt-10">{t('Chargement…')}</Text>}
-        {!loading && list.length === 0 && (
-          <Text className="text-center text-muted mt-10">{t('Aucun praticien trouvé.')}</Text>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+  return (
+    <Screen tabs refreshing={refreshing} onRefresh={refresh}>
+      <BigTitle text={t('Trouver un praticien')} />
+      <SearchField placeholder={t('Spécialité, nom, ville...')} value={query} onChangeText={setQuery} />
+      <Chips items={filters.map((f) => ({ key: f, label: t(f) }))} value={active} onChange={setActive} />
+      <Panel className="mb-4" style={{ paddingVertical: 3 }}>
+        <ListRow
+          icon={Baby}
+          title={t('Consultations pour enfants')}
+          right={
+            <Switch
+              value={childrenOnly}
+              onValueChange={setChildrenOnly}
+              accessibilityLabel={t('Consultations pour enfants')}
+              trackColor={{ true: colors.primary, false: '#CFD8D4' }}
+              thumbColor={colors.white}
+            />
+          }
+        />
+      </Panel>
+
+      {!loading && list.some((d) => shouldHideCommercialInfo(d.fee, signedIn)) && (
+        <SignInForPricing signedIn={signedIn} className="mb-4" />
+      )}
+      {loading ? (
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
+      ) : list.length === 0 ? (
+        <EmptyState icon={Search} title={t('Aucun praticien trouvé.')} />
+      ) : (
+        <>
+          <DoctorGrid>
+            {list.slice(0, 2).map((d) => (
+              <DoctorTile key={d.id} {...card(d)} />
+            ))}
+          </DoctorGrid>
+          <View className="mt-3">
+            {list.slice(2).map((d) => (
+              <DoctorCard key={d.id} {...card(d)} />
+            ))}
+          </View>
+        </>
+      )}
+    </Screen>
   );
 }

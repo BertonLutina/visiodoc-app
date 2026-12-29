@@ -18,6 +18,6 @@ export const BRAND_COLORS = {
 };
 
 // POINT UNIQUE pour la police du mot « VisioDoc » : Poppins Bold (assets/fonts/Poppins-Bold.ttf,
-// licence OFL), chargée dans app/_layout.tsx sous ce nom. `null` pour revenir au repli (Fraunces bold).
+// licence OFL), chargée dans app/_layout.tsx sous ce nom. `null` pour revenir au repli (Mulish extra-gras).
 export const BRAND_WORDMARK_FONT_PREFERRED: string | null = 'Poppins-Bold';
-export const BRAND_WORDMARK_FONT: string = BRAND_WORDMARK_FONT_PREFERRED ?? 'Fraunces_700Bold';
+export const BRAND_WORDMARK_FONT: string = BRAND_WORDMARK_FONT_PREFERRED ?? 'Mulish_800ExtraBold';

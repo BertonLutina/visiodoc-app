@@ -956,6 +956,7 @@ export const en: Record<string, string> = {
   "{count} sur 3 reçu": "{count} of 3 received",
   "Impossible de charger tes documents. Réessaie.": "Unable to load your documents. Try again.",
   "Choisir un fichier": "Choose a file",
+  "Voir tout": "See all",
   "Voir le document envoyé": "View the sent document",
   "PDF, JPEG ou PNG, 5 Mo maximum. Les photos ne sont pas enregistrées dans ta galerie.": "PDF, JPEG or PNG, 5 MB maximum. Photos are not saved to your gallery.",
   "Recevoir la liste sur WhatsApp": "Receive the list on WhatsApp",

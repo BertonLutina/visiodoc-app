@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { useTone } from '@/components/layout';
 import { useT } from '@/i18n';
 import { splitTemplate } from '@/services/legal';
 import { legalDocHref, type LegalDocSlug } from '@/config/legalDocuments';
@@ -13,6 +14,7 @@ import { legalDocHref, type LegalDocSlug } from '@/config/legalDocuments';
  */
 export function LegalNotice({ className = '' }: { className?: string }) {
   const t = useT();
+  const c = useTone();
   const links: Record<string, { label: string; slug: LegalDocSlug }> = {
     cgu: { label: t('CGU'), slug: 'cgu-patient' },
     privacy: { label: t('politique de confidentialité'), slug: 'confidentialite' },
@@ -27,7 +29,8 @@ export function LegalNotice({ className = '' }: { className?: string }) {
           <Text
             key={i}
             accessibilityRole="link"
-            className="font-sans-semibold text-primary underline"
+            className="font-sans-bold underline"
+            style={{ color: c.main }}
             onPress={() => router.push(legalDocHref(links[p.name].slug))}
           >
             {links[p.name].label}
@@ -41,6 +44,7 @@ export function LegalNotice({ className = '' }: { className?: string }) {
 /** Case unique du consentement au traitement des données de santé (patient), cochée par défaut (HEALTH_CONSENT_DEFAULT). */
 export function HealthConsentCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   const t = useT();
+  const c = useTone();
   return (
     <Pressable
       onPress={() => onChange(!checked)}
@@ -49,9 +53,10 @@ export function HealthConsentCheckbox({ checked, onChange }: { checked: boolean;
       className="flex-row items-start mb-3 mt-1"
     >
       <View
-        className={`w-6 h-6 rounded-md border items-center justify-center mr-3 ${checked ? 'bg-primary border-primary' : 'bg-surface border-line'}`}
+        className="items-center justify-center mr-3"
+        style={{ width: 28, height: 28, borderRadius: 9, borderWidth: checked ? 0 : 1.5, borderColor: '#CFD8D4', backgroundColor: checked ? c.main : colors.white }}
       >
-        {checked ? <Check color={colors.white} size={16} /> : null}
+        {checked ? <Check color={colors.white} size={18} strokeWidth={3} /> : null}
       </View>
       <Text className="flex-1 font-sans text-sm text-ink leading-5">
         {t("J'accepte que Visiodoc traite mes données de santé pour mes consultations.")}

@@ -3,6 +3,8 @@ import { Keyboard, Pressable, Text, View } from 'react-native';
 import { FormTextInput } from '@/components/KeyboardForm';
 import { MapPin } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { FieldLabel, fieldBox } from '@/components/ui';
+import { useTone } from '@/components/layout';
 import { useT } from '@/i18n';
 import { MAX_PLACE_LENGTH } from '@/utils/birthDate';
 import {
@@ -58,9 +60,11 @@ function SuggestField({ label, value, onChangeText, placeholder, suggestions, di
   const visible = suggestions.filter((s) => normalizeText(s.name) !== q || suggestions.length > 1);
   const showList = focused && !disabled && visible.length > 0;
 
+  const tone = useTone();
+
   return (
     <View className="mb-4">
-      <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text>
+      <FieldLabel>{label}</FieldLabel>
       <FormTextInput
         testID={testID}
         value={value}
@@ -73,17 +77,12 @@ function SuggestField({ label, value, onChangeText, placeholder, suggestions, di
         maxLength={MAX_PLACE_LENGTH}
         autoCorrect={false}
         autoCapitalize="words"
-        className="rounded-2xl px-4 py-3.5 text-base text-ink bg-surface"
-        style={{
-          borderWidth: 1,
-          borderColor: showList ? colors.primary : colors.line,
-          fontFamily: 'Mulish_400Regular',
-          opacity: disabled ? 0.5 : 1,
-        }}
+        className="px-4 py-3 text-base text-ink"
+        style={[fieldBox, { borderColor: showList ? tone.main : 'transparent', fontFamily: 'Mulish_500Medium', opacity: disabled ? 0.6 : 1 }]}
       />
       {disabled && hint ? <Text className="font-sans text-xs text-muted mt-1.5">{hint}</Text> : null}
       {showList ? (
-        <View className="mt-2 rounded-2xl bg-surface overflow-hidden" style={{ borderWidth: 1, borderColor: colors.line }}>
+        <View className="mt-2 bg-surface overflow-hidden" style={{ borderRadius: 20, borderWidth: 1, borderColor: colors.hairline }}>
           {visible.map((s, i) => (
             <Pressable
               key={s.id}
@@ -95,7 +94,7 @@ function SuggestField({ label, value, onChangeText, placeholder, suggestions, di
               }}
               className={`flex-row items-center px-4 py-3 ${i < visible.length - 1 ? 'border-b border-line' : ''}`}
             >
-              <MapPin color={colors.primary} size={16} />
+              <MapPin color={tone.main} size={16} />
               <Text className="flex-1 font-sans-medium text-ink ml-2" numberOfLines={1}>
                 {s.name}
               </Text>

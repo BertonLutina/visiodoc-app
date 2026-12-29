@@ -8,11 +8,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { CalendarOff, ChevronLeft, Clock, Info, Plane, Plus, Trash2, X } from 'lucide-react-native';
-import { FormTextInput, KeyboardForm, KeyboardSheet } from '@/components/KeyboardForm';
-import { Button } from '@/components/ui';
+import { CalendarDays, CalendarOff, CalendarRange, Clock, Info, Plus, X } from 'lucide-react-native';
+import { KeyboardForm, KeyboardSheet } from '@/components/KeyboardForm';
+import { Button, ErrorNote, Field, FieldLabel } from '@/components/ui';
+import { BigTitle, Chips, EmptyState, IconButton, IconTile, Panel, Screen, TopBar } from '@/components/layout';
+import { AddLink, PickBox, TrashButton } from '@/components/PickBox';
+import { SlotGrid } from '@/components/SlotGrid';
 import { AvailabilityTabs } from '@/components/AvailabilityTabs';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { colors } from '@/theme/colors';
@@ -242,291 +243,192 @@ export default function AvailabilityExceptions() {
 
   const pickingRange = picking ? ranges[picking.range] : null;
 
+  const timeOptions = picking && pickingRange
+    ? TIME_OPTIONS.filter((opt) => (picking.which === 'end' ? toMinutes(opt) > toMinutes(pickingRange.start) : true))
+    : [];
+  const pickedTime = picking?.which === 'start' ? pickingRange?.start : pickingRange?.end;
+
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Exceptions & Congés')}</Text>
-      </View>
+    <Screen
+      tone="provider"
+      header={<TopBar title={t('Mes disponibilités')} />}
+      footer={<Button label={t('Ajouter une exception')} icon={Plus} onPress={openNew} />}
+    >
+      <AvailabilityTabs active="overrides" />
+      <BigTitle
+        text={t('Exceptions & Congés')}
+        sub={t('Marquez vos congés, vacances ou périodes d\'indisponibilité. Les exceptions ont priorité sur vos horaires hebdomadaires.')}
+        size={30}
+      />
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 32 }}>
-        <AvailabilityTabs active="overrides" />
-
-        <Text className="font-sans text-sm text-muted mb-4 leading-5">
-          {t('Marquez vos congés, vacances ou périodes d\'indisponibilité. Les exceptions ont priorité sur vos horaires hebdomadaires.')}
-        </Text>
-
-        <Button label={t('Ajouter une exception')} variant="accent" onPress={openNew} className="mb-5" />
-
-        {loadError ? (
-          <View className="bg-sand rounded-2xl px-4 py-4 items-center mb-4">
-            <Text className="font-sans-medium text-sm text-clay text-center mb-3">
-              {t('Impossible de charger vos exceptions.')} {loadError}
-            </Text>
-            <Button label={t('Réessayer')} variant="outline" onPress={reload} />
-          </View>
-        ) : null}
-
-        {loading && !overrides ? (
-          <Text className="font-sans text-sm text-muted text-center py-8">{t('Chargement…')}</Text>
-        ) : entries.length === 0 && !loadError ? (
-          <View className="bg-surface rounded-3xl border border-line px-5 py-8 items-center">
-            <CalendarOff color={colors.muted} size={40} />
-            <Text className="font-sans text-sm text-muted mt-3 mb-3">{t('Aucune exception configurée')}</Text>
-            <Pressable onPress={openNew} hitSlop={8}>
-              <Text className="font-sans-bold text-sm text-accent">{t('Ajouter une exception ou un congé')}</Text>
-            </Pressable>
-          </View>
-        ) : (
-          entries.map((e) => {
-            const editable = e.dates.length === 1;
-            return (
-              <Pressable
-                key={e.start}
-                onPress={() => openEdit(e)}
-                disabled={!editable}
-                className="rounded-2xl border p-4 mb-3"
-                style={{ backgroundColor: colors.accentLight, borderColor: '#FED7AA' }}
-              >
-                <View className="flex-row items-start justify-between">
-                  <View className="flex-row items-center flex-1 pr-2">
-                    <Plane color={colors.accent} size={18} />
-                    <Text className="font-sans-bold text-ink ml-2 flex-1">{entryTitle(e)}</Text>
-                  </View>
-                  <Pressable onPress={() => onDelete(e)} hitSlop={10} className="p-1">
-                    <Trash2 color={colors.danger} size={18} />
-                  </Pressable>
-                </View>
-                {e.dates.length > 1 ? (
-                  <Text className="font-sans text-xs text-muted mt-2">
-                    {t('{count} jours', { count: e.dates.length })}
-                  </Text>
-                ) : null}
-                {e.kind === 'custom' ? (
-                  <View className="flex-row items-center mt-2">
-                    <Clock color={colors.muted} size={14} />
-                    <Text className="font-sans text-sm text-muted ml-2">
-                      {t('Horaires modifiés')} · {e.ranges.map((r) => `${r.startTime}–${r.endTime}`).join(', ')}
-                    </Text>
-                  </View>
-                ) : null}
-                {e.reason ? (
-                  <View className="bg-white rounded-xl px-3 py-2 mt-2">
-                    <Text className="font-sans text-sm text-ink">{e.reason}</Text>
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })
-        )}
-
-        <View className="flex-row items-start rounded-2xl p-4 mt-3" style={{ backgroundColor: colors.sage }}>
-          <Info color={colors.primary} size={18} />
-          <View className="flex-1 ml-3">
-            <Text className="font-sans-bold text-ink text-sm mb-1">{t('Conseil')}</Text>
-            <Text className="font-sans text-xs text-muted leading-5">
-              {t('Les exceptions ont priorité sur les horaires hebdomadaires.')}
-            </Text>
-          </View>
+      {loadError ? (
+        <View className="mb-4">
+          <ErrorNote>{`${t('Impossible de charger vos exceptions.')} ${loadError}`}</ErrorNote>
+          <Button label={t('Réessayer')} variant="outline" onPress={reload} />
         </View>
-      </ScrollView>
+      ) : null}
 
-      <Modal visible={formOpen} animationType="slide" transparent onRequestClose={closeForm}>
-        <KeyboardSheet onBackdropPress={closeForm} pin className="bg-bg rounded-t-3xl overflow-hidden">
-              <View className="flex-row items-center justify-between px-5 py-4" style={{ backgroundColor: colors.accent }}>
-                <Text className="font-serif-bold text-xl text-white">
-                  {picking
-                    ? picking.which === 'start'
-                      ? t('Heure de début')
-                      : t('Heure de fin')
-                    : t('Ajouter une exception')}
-                </Text>
-                <Pressable onPress={picking ? () => setPicking(null) : closeForm} hitSlop={10} className="p-1">
-                  <X color={colors.white} size={22} />
-                </Pressable>
-              </View>
+      {loading && !overrides ? (
+        <Text className="font-sans text-sm text-muted text-center py-8">{t('Chargement…')}</Text>
+      ) : entries.length === 0 && !loadError ? (
+        <EmptyState icon={CalendarOff} title={t('Aucune exception configurée')} />
+      ) : (
+        entries.map((e) => {
+          const sub = [
+            e.dates.length > 1 ? t('{count} jours', { count: e.dates.length }) : null,
+            e.kind === 'custom' ? `${t('Horaires modifiés')} · ${e.ranges.map((r) => `${r.startTime}–${r.endTime}`).join(', ')}` : null,
+            e.reason,
+          ].filter(Boolean).join(' · ');
+          return (
+            <Panel key={e.start} className="mb-3 flex-row items-center" style={{ paddingRight: 8 }}>
+              <Pressable
+                onPress={() => openEdit(e)}
+                disabled={e.dates.length !== 1}
+                accessibilityRole={e.dates.length === 1 ? 'button' : undefined}
+                className="flex-1 flex-row items-center"
+              >
+                <IconTile icon={e.kind === 'custom' ? Clock : CalendarOff} />
+                <View className="flex-1 ml-3">
+                  <Text className="font-sans-extrabold text-ink" style={{ fontSize: 15.5, lineHeight: 21 }}>{entryTitle(e)}</Text>
+                  {sub ? <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13.5, lineHeight: 19 }}>{sub}</Text> : null}
+                </View>
+              </Pressable>
+              <TrashButton label={t('Supprimer')} onPress={() => onDelete(e)} />
+            </Panel>
+          );
+        })
+      )}
 
-              {picking && pickingRange ? (
-                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16 }}>
-                  {TIME_OPTIONS.filter((opt) =>
-                    picking.which === 'end' ? toMinutes(opt) > toMinutes(pickingRange.start) : true,
-                  ).map((opt) => {
-                    const active = opt === (picking.which === 'start' ? pickingRange.start : pickingRange.end);
-                    return (
-                      <Pressable
-                        key={opt}
-                        onPress={() => onPickTime(opt)}
-                        className={`py-3.5 px-4 rounded-2xl mb-1.5 ${active ? 'bg-accent' : 'bg-surface border border-line'}`}
-                      >
-                        <Text className={`font-sans-bold text-center ${active ? 'text-white' : 'text-ink'}`}>{opt}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              ) : (
-                <>
-                  <KeyboardForm
-                    fill
-                    keyboardSpace={false}
-                    contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 }}
-                  >
-                    <Text className="font-sans-medium text-sm text-ink mb-2">{t("Type d'indisponibilité")}</Text>
-                    <View className="flex-row bg-surface border border-line rounded-2xl p-1 mb-5">
-                      {(['day', 'period'] as const).map((m) => {
-                        const on = mode === m;
-                        return (
-                          <Pressable
-                            key={m}
-                            onPress={() => switchMode(m)}
-                            className={`flex-1 items-center py-2.5 rounded-xl ${on ? 'bg-accent' : ''}`}
-                          >
-                            <Text className={`font-sans-bold text-sm ${on ? 'text-white' : 'text-ink'}`}>
-                              {m === 'day' ? t('Un jour') : t('Une période')}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
+      <Panel tint="soft" className="mt-1 flex-row items-start">
+        <Info color={colors.accent} size={19} />
+        <View className="flex-1 ml-3">
+          <Text className="font-sans-extrabold text-ink" style={{ fontSize: 14.5 }}>{t('Conseil')}</Text>
+          <Text className="font-sans text-ink mt-1" style={{ fontSize: 13.5, lineHeight: 20 }}>{t('Les exceptions ont priorité sur les horaires hebdomadaires.')}</Text>
+        </View>
+      </Panel>
 
-                    {mode === 'period' ? (
-                      <View className="flex-row mb-3">
-                        {(['start', 'end'] as const).map((field) => {
-                          const value = field === 'start' ? startDate : endDate;
-                          const on = activeField === field;
-                          return (
-                            <Pressable
-                              key={field}
-                              onPress={() => setActiveField(field)}
-                              className={`flex-1 rounded-2xl py-3 px-3 border ${field === 'start' ? 'mr-2' : 'ml-2'} ${
-                                on ? 'border-accent bg-peach' : 'border-line bg-surface'
-                              }`}
-                            >
-                              <Text className="font-sans text-xs text-muted mb-1">
-                                {field === 'start' ? t('Du') : t('Au')}
-                              </Text>
-                              <Text className="font-sans-bold text-ink text-sm">
-                                {value ? formatDay(value) : t('Choisir une date')}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    ) : (
-                      <Text className="font-sans-medium text-sm text-ink mb-2">
-                        {t('Date')} *{startDate ? ` · ${formatDay(startDate)}` : ''}
-                      </Text>
-                    )}
+      <Modal visible={formOpen} animationType="slide" transparent onRequestClose={picking ? () => setPicking(null) : closeForm}>
+        <KeyboardSheet onBackdropPress={closeForm} pin style={{ backgroundColor: '#FCF9F6', borderTopLeftRadius: 36, borderTopRightRadius: 36, overflow: 'hidden' }}>
+          <View className="self-center rounded-full mt-3 mb-2" style={{ width: 44, height: 5, backgroundColor: '#CFD8D4' }} />
+          <View className="flex-row items-center justify-between px-5 pb-3">
+            <Text className="flex-1 font-sans-extrabold text-ink" style={{ fontSize: 22 }} accessibilityRole="header">
+              {picking ? (picking.which === 'start' ? t('Heure de début') : t('Heure de fin')) : t('Ajouter une exception')}
+            </Text>
+            <IconButton icon={X} size={44} label={t('Fermer')} onPress={picking ? () => setPicking(null) : closeForm} />
+          </View>
 
-                    <MonthCalendar
-                      year={calendar.year}
-                      month={calendar.month}
-                      monthStatus={calendarStatus}
-                      selectedDate={selectedKey}
-                      onSelectDate={onSelectDate}
-                      onChangeMonth={(year, month) => setCalendar({ year, month })}
-                      minDate={today}
-                      maxDate={maxDate}
-                      alwaysSelectable
-                      configuredDates={mode === 'period' ? rangeKeys : undefined}
-                    />
+          {picking && pickingRange ? (
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 34 }}>
+              <SlotGrid slots={timeOptions.map((opt) => ({ key: opt, label: opt, state: opt === pickedTime ? 'on' : 'free' }))} onPress={onPickTime} />
+            </ScrollView>
+          ) : (
+            <>
+              <KeyboardForm fill keyboardSpace={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
+                <FieldLabel>{t("Type d'indisponibilité")}</FieldLabel>
+                <Chips
+                  items={[
+                    { key: 'day', label: t('Un jour'), icon: CalendarDays },
+                    { key: 'period', label: t('Une période'), icon: CalendarRange },
+                  ]}
+                  value={mode}
+                  onChange={switchMode}
+                />
 
-                    {mode === 'period' && periodCount > 0 ? (
-                      <Text className="font-sans-bold text-sm text-accent mt-2">
-                        {t('{count} jours', { count: periodCount })}
-                      </Text>
-                    ) : null}
-                    {mode === 'period' && startDate && endDate && periodCount === 0 ? (
-                      <Text className="font-sans text-xs text-danger mt-2">
-                        {t('La période ne peut pas dépasser un an.')}
-                      </Text>
-                    ) : null}
-
-                    {mode === 'day' ? (
-                      <View className="mt-4">
-                        <View className="flex-row items-center justify-between">
-                          <Text className="font-sans-medium text-ink">{t('Indisponible toute la journée')}</Text>
-                          <Switch
-                            value={allDay}
-                            onValueChange={setAllDay}
-                            trackColor={{ false: colors.line, true: colors.danger }}
-                            thumbColor={colors.white}
-                          />
-                        </View>
-                        {!allDay ? (
-                          <View className="mt-3">
-                            <Text className="font-sans text-xs text-muted mb-2">
-                              {t('Horaires de ce jour (à la place de votre planning habituel)')}
-                            </Text>
-                            {ranges.map((r, ri) => (
-                              <View key={ri} className="flex-row items-center mb-2">
-                                <Pressable
-                                  onPress={() => setPicking({ range: ri, which: 'start' })}
-                                  className="flex-1 flex-row items-center justify-center bg-surface rounded-2xl py-3 border border-line"
-                                >
-                                  <Clock color={colors.muted} size={15} />
-                                  <Text className="font-sans-bold text-ink ml-2">{r.start}</Text>
-                                </Pressable>
-                                <Text className="font-sans text-muted mx-3">{t('à')}</Text>
-                                <Pressable
-                                  onPress={() => setPicking({ range: ri, which: 'end' })}
-                                  className="flex-1 flex-row items-center justify-center bg-surface rounded-2xl py-3 border border-line"
-                                >
-                                  <Clock color={colors.muted} size={15} />
-                                  <Text className="font-sans-bold text-ink ml-2">{r.end}</Text>
-                                </Pressable>
-                                {ranges.length > 1 ? (
-                                  <Pressable onPress={() => removeRange(ri)} className="ml-2 p-2" hitSlop={8}>
-                                    <Trash2 color={colors.danger} size={18} />
-                                  </Pressable>
-                                ) : null}
-                              </View>
-                            ))}
-                            <Pressable onPress={addRange} className="flex-row items-center mt-1">
-                              <Plus color={colors.accent} size={16} />
-                              <Text className="font-sans-bold text-accent text-sm ml-1">{t('Ajouter une plage')}</Text>
-                            </Pressable>
-                          </View>
-                        ) : null}
-                      </View>
-                    ) : null}
-
-                    {mode === 'period' || allDay ? (
-                      <View className="mt-5">
-                        <Text className="font-sans-medium text-sm text-ink mb-2">{t('Raison')}</Text>
-                        <FormTextInput
-                          value={reason}
-                          onChangeText={setReason}
-                          placeholder={t('Ex: Congé, Formation, Vacances...')}
-                          placeholderTextColor={colors.muted}
-                          multiline
-                          maxLength={200}
-                          className="bg-surface border border-line rounded-2xl px-4 py-3 font-sans text-ink"
-                          style={{ minHeight: 80, textAlignVertical: 'top' }}
+                <View className="flex-row mb-3" style={{ gap: 10 }}>
+                  {mode === 'period' ? (
+                    (['start', 'end'] as const).map((field) => {
+                      const value = field === 'start' ? startDate : endDate;
+                      return (
+                        <PickBox
+                          key={field}
+                          label={field === 'start' ? t('Du') : t('Au')}
+                          value={value ? formatDay(value) : t('Choisir une date')}
+                          active={activeField === field}
+                          onPress={() => setActiveField(field)}
                         />
-                      </View>
-                    ) : null}
-                  </KeyboardForm>
+                      );
+                    })
+                  ) : (
+                    <Text className="font-sans-bold text-ink ml-1.5">
+                      {t('Date')} *{startDate ? ` · ${formatDay(startDate)}` : ''}
+                    </Text>
+                  )}
+                </View>
 
-                  <View className="flex-row px-5 pt-3 pb-8 border-t border-line">
-                    <View className="flex-1 mr-2">
-                      <Button label={t('Annuler')} variant="outline" onPress={closeForm} disabled={saving} />
-                    </View>
-                    <View className="ml-2" style={{ flex: 2 }}>
-                      <Button
-                        label={mode === 'day' && !allDay ? t('Enregistrer') : t("Ajouter l'indisponibilité")}
-                        variant="accent"
-                        onPress={onSave}
-                        loading={saving}
-                        disabled={!canSave}
+                <Panel>
+                  <MonthCalendar
+                    year={calendar.year}
+                    month={calendar.month}
+                    monthStatus={calendarStatus}
+                    selectedDate={selectedKey}
+                    onSelectDate={onSelectDate}
+                    onChangeMonth={(year, month) => setCalendar({ year, month })}
+                    minDate={today}
+                    maxDate={maxDate}
+                    alwaysSelectable
+                    configuredDates={mode === 'period' ? rangeKeys : undefined}
+                  />
+                </Panel>
+
+                {mode === 'period' && periodCount > 0 ? (
+                  <Text className="font-sans-extrabold text-sm text-accent mt-3 ml-1.5">{t('{count} jours', { count: periodCount })}</Text>
+                ) : null}
+                {mode === 'period' && startDate && endDate && periodCount === 0 ? (
+                  <Text className="font-sans-semibold text-xs text-danger mt-3 ml-1.5">{t('La période ne peut pas dépasser un an.')}</Text>
+                ) : null}
+
+                {mode === 'day' ? (
+                  <Panel className="mt-4">
+                    <View className="flex-row items-center justify-between">
+                      <Text className="flex-1 font-sans-bold text-ink mr-3" style={{ fontSize: 15 }}>{t('Indisponible toute la journée')}</Text>
+                      <Switch
+                        value={allDay}
+                        onValueChange={setAllDay}
+                        accessibilityLabel={t('Indisponible toute la journée')}
+                        trackColor={{ false: '#CFD8D4', true: colors.accent }}
+                        thumbColor={colors.white}
+                        ios_backgroundColor="#CFD8D4"
                       />
                     </View>
-                  </View>
-                </>
-              )}
+                    {!allDay ? (
+                      <View className="mt-3">
+                        <Text className="font-sans text-muted mb-3" style={{ fontSize: 13 }}>{t('Horaires de ce jour (à la place de votre planning habituel)')}</Text>
+                        {ranges.map((r, ri) => (
+                          <View key={ri} className="flex-row items-center mb-2.5">
+                            <PickBox icon={Clock} value={r.start} onPress={() => setPicking({ range: ri, which: 'start' })} />
+                            <Text className="font-sans-semibold text-muted mx-2.5">{t('à')}</Text>
+                            <PickBox icon={Clock} value={r.end} onPress={() => setPicking({ range: ri, which: 'end' })} />
+                            {ranges.length > 1 ? <TrashButton label={t('Supprimer')} onPress={() => removeRange(ri)} /> : null}
+                          </View>
+                        ))}
+                        <AddLink label={t('Ajouter une plage')} onPress={addRange} />
+                      </View>
+                    ) : null}
+                  </Panel>
+                ) : null}
+
+                {mode === 'period' || allDay ? (
+                  <Field
+                    className="mt-5"
+                    label={t('Raison')}
+                    value={reason}
+                    onChangeText={setReason}
+                    placeholder={t('Ex: Congé, Formation, Vacances...')}
+                    multiline
+                    maxLength={200}
+                    style={{ minHeight: 84, textAlignVertical: 'top' }}
+                  />
+                ) : null}
+              </KeyboardForm>
+
+              <View className="px-5 pt-3 pb-8" style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.hairline }}>
+                <Button label={mode === 'day' && !allDay ? t('Enregistrer') : t("Ajouter l'indisponibilité")} onPress={onSave} loading={saving} disabled={!canSave} />
+                <Button label={t('Annuler')} variant="ghost" small onPress={closeForm} disabled={saving} />
+              </View>
+            </>
+          )}
         </KeyboardSheet>
       </Modal>
-    </SafeAreaView>
+    </Screen>
   );
 }

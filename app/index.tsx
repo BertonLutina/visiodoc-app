@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stethoscope, FolderHeart, Wallet, Brain, ArrowRight, User, X, ChevronRight } from 'lucide-react-native';
-import { Eyebrow } from '@/components/ui';
+import { Brain, FolderHeart, MessageCircle, Phone, Stethoscope, User, Video, Wallet, X } from 'lucide-react-native';
+import { Avatar, Button } from '@/components/ui';
+import { BigTitle, IconButton, IconTile, ListRow, Panel, Screen, SectionHeader } from '@/components/layout';
 import { DoctorCard } from '@/components/DoctorCard';
 import { colors } from '@/theme/colors';
+import { shadows, tones } from '@/theme/tones';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BootSplash } from '@/components/BootSplash';
 import { BrandGlyph } from '@/components/BrandGlyph';
+import type { Doctor } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { SignInForPricing } from '@/components/SignInForPricing';
@@ -17,10 +19,10 @@ import { useT } from '@/i18n';
 import { providerHomeHref } from '@/services/accessPolicy';
 
 const services = [
-  { icon: null, title: 'Consulter', subtitle: 'Praticiens dispo.', tint: 'bg-sage' },
-  { icon: FolderHeart, title: 'Dossiers', subtitle: 'Historique médical', tint: 'bg-peach' },
-  { icon: Wallet, title: 'Wallet', subtitle: 'Recharger, payer', tint: 'bg-sand' },
-  { icon: Brain, title: 'IA Médicale', subtitle: 'Analyse symptômes', tint: 'bg-lavender' },
+  { icon: Stethoscope, title: 'Consulter', subtitle: 'Praticiens dispo.' },
+  { icon: FolderHeart, title: 'Dossiers', subtitle: 'Historique médical' },
+  { icon: Wallet, title: 'Wallet', subtitle: 'Recharger, payer' },
+  { icon: Brain, title: 'IA Médicale', subtitle: 'Analyse symptômes' },
 ];
 
 export default function PublicHome() {
@@ -46,129 +48,136 @@ export default function PublicHome() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        {/* Header */}
-        <View className="flex-row items-center justify-between px-5 pt-3 pb-5">
-          <BrandLogo size={32} withWordmark />
-          <Pressable onPress={() => setRoleModalVisible(true)}>
-            <Text className="font-sans-bold text-primary">{t('Connexion')}</Text>
-          </Pressable>
+    <Screen
+      header={
+        <View className="flex-row items-center justify-between">
+          <BrandLogo size={36} withWordmark />
+          <Button label={t('Connexion')} variant="outline" small onPress={() => setRoleModalVisible(true)} />
         </View>
+      }
+    >
+      <DoctorOrbit doctors={(doctors ?? []).slice(0, 4)} />
+      <BigTitle
+        center
+        light={t('Ton professionnel de santé,')}
+        bold={t('où que tu sois')}
+        size={32}
+        sub={t('Consulte des praticiens qualifiés par vidéo, chat ou téléphone.')}
+        className="mb-6"
+      />
+      <Button label={t('Trouver un praticien')} arrow onPress={() => router.push('/(auth)/register')} />
 
-        {/* Hero */}
-        <View className="mx-5 rounded-[28px] bg-primary p-7 mb-7 overflow-hidden">
-          <View
-            className="absolute -right-10 -top-10 w-44 h-44 rounded-full"
-            style={{ backgroundColor: '#15846A', opacity: 0.55 }}
-          />
-          <View
-            className="absolute -right-2 top-16 w-28 h-28 rounded-full"
-            style={{ backgroundColor: '#2E9B79', opacity: 0.45 }}
-          />
-          <Eyebrow className="bg-white/20 mb-4">
-            <Text className="font-sans-bold text-white text-xs">{t('Télémédecine · Afrique')}</Text>
-          </Eyebrow>
-          <Text className="font-serif-bold text-white" style={{ fontSize: 32, lineHeight: 38, letterSpacing: -0.4 }}>
-            {t('Ton professionnel de santé,')}{'\n'}{t('où que tu sois')}
-          </Text>
-          <Text className="font-sans text-white/80 text-base mt-3 mb-6">
-            {t('Consulte des praticiens qualifiés par vidéo, chat ou téléphone.')}
-          </Text>
-          <Pressable
-            onPress={() => router.push('/(auth)/register')}
-            className="bg-white rounded-2xl py-4 px-5 flex-row items-center justify-center"
-          >
-            <Text className="font-sans-bold text-primary text-base mr-2">{t('Trouver un praticien')}</Text>
-            <ArrowRight color={colors.primary} size={18} />
-          </Pressable>
-        </View>
+      <SectionHeader title={t('Services')} />
+      <View className="flex-row flex-wrap" style={{ margin: -6 }}>
+        {services.map((s) => (
+          <View key={s.title} style={{ width: '50%', padding: 6 }}>
+            <Panel style={{ flex: 1 }}>
+              <IconTile icon={s.icon} />
+              <Text className="font-sans-extrabold text-ink mt-3" style={{ fontSize: 16 }}>{t(s.title)}</Text>
+              <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13 }}>{t(s.subtitle)}</Text>
+            </Panel>
+          </View>
+        ))}
+      </View>
 
-        {/* Services */}
-        <Text className="px-5 font-sans-bold text-ink text-lg mb-3">{t('Services')}</Text>
-        <View className="px-5 flex-row flex-wrap justify-between mb-7">
-          {services.map((s) => (
-            <View key={s.title} className="w-[48%] bg-surface rounded-3xl border border-line p-4 mb-3">
-              <View className={`w-11 h-11 rounded-2xl items-center justify-center mb-3 ${s.tint}`}>
-                {s.icon ? <s.icon color={colors.ink} size={22} /> : <BrandGlyph size={26} color={colors.primary} cameraColor={colors.sage} />}
-              </View>
-              <Text className="font-sans-bold text-base text-ink">{t(s.title)}</Text>
-              <Text className="font-sans text-xs text-muted mt-0.5">{t(s.subtitle)}</Text>
-            </View>
+      <SectionHeader title={t('Praticiens en vedette')} />
+      {doctorsLoading ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : featured.length === 0 ? (
+        <Text className="font-sans text-muted">{t('Aucun praticien trouvé.')}</Text>
+      ) : (
+        <>
+          {featured.map((d) => (
+            <DoctorCard key={d.id} doctor={d} signedIn={false} onPress={() => router.push('/(auth)/login')} />
           ))}
-        </View>
+          <SignInForPricing signedIn={false} />
+        </>
+      )}
 
-        {/* Praticiens en vedette */}
-        <Text className="px-5 font-sans-bold text-ink text-lg mb-3">{t('Praticiens en vedette')}</Text>
-        <View className="px-5">
-          {doctorsLoading ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : featured.length === 0 ? (
-            <Text className="font-sans text-muted">{t('Aucun praticien trouvé.')}</Text>
-          ) : (
-            <>
-              <SignInForPricing signedIn={false} className="mb-3" />
-              {featured.map((d) => (
-                <DoctorCard key={d.id} doctor={d} signedIn={false} onPress={() => router.push('/(auth)/login')} />
-              ))}
-            </>
-          )}
-        </View>
-      </ScrollView>
-
-      <Modal
-        visible={roleModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRoleModalVisible(false)}
-      >
-        <Pressable
-          className="flex-1 items-center justify-center px-8"
-          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
-          onPress={() => setRoleModalVisible(false)}
-        >
+      <Modal visible={roleModalVisible} transparent animationType="slide" onRequestClose={() => setRoleModalVisible(false)}>
+        <Pressable className="flex-1 justify-end" style={{ backgroundColor: 'rgba(11,42,34,0.62)' }} onPress={() => setRoleModalVisible(false)}>
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            className="w-full bg-surface rounded-[28px] p-6"
+            style={{ backgroundColor: '#F8FBFA', borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 36 }}
           >
-            <View className="flex-row items-center justify-between mb-1">
-              <Text className="font-serif-bold text-xl text-ink">{t('Connexion')}</Text>
-              <Pressable onPress={() => setRoleModalVisible(false)} hitSlop={10} className="p-1">
-                <X color={colors.muted} size={22} />
-              </Pressable>
+            <View className="self-center rounded-full mb-4" style={{ width: 44, height: 5, backgroundColor: '#CFD8D4' }} />
+            <View className="flex-row items-center justify-between mb-5">
+              <BigTitle bold={t('Connexion')} size={28} className="" />
+              <IconButton icon={X} label={t('Fermer')} onPress={() => setRoleModalVisible(false)} />
             </View>
-            <Text className="font-sans text-sm text-muted mb-5">{t('Choisis ton profil')}</Text>
-
-            <Pressable
-              onPress={() => chooseRole('/(auth)/login')}
-              className="flex-row items-center bg-bg border border-line rounded-3xl p-4 mb-3"
-            >
-              <View className="w-12 h-12 rounded-2xl items-center justify-center mr-3.5 bg-sage">
-                <User color={colors.ink} size={22} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-sans-bold text-ink text-base">{t('Patient')}</Text>
-                <Text className="font-sans text-sm text-muted mt-0.5">{t('Consulter un praticien')}</Text>
-              </View>
-              <ChevronRight color={colors.muted} size={20} />
-            </Pressable>
-
-            <Pressable
-              onPress={() => chooseRole('/(auth)/login-provider')}
-              className="flex-row items-center bg-bg border border-line rounded-3xl p-4"
-            >
-              <View className="w-12 h-12 rounded-2xl items-center justify-center mr-3.5 bg-accent-50">
-                <Stethoscope color={colors.accent} size={22} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-sans-bold text-ink text-base">{t('Praticien')}</Text>
-                <Text className="font-sans text-sm text-muted mt-0.5">{t('Espace professionnel')}</Text>
-              </View>
-              <ChevronRight color={colors.muted} size={20} />
-            </Pressable>
+            <Text className="font-sans text-muted mb-4" style={{ fontSize: 15, marginTop: -14 }}>{t('Choisis ton profil')}</Text>
+            <Panel className="mb-3" style={{ paddingVertical: 8 }}>
+              <ListRow
+                left={<IconTile icon={User} size={56} />}
+                title={t('Patient')}
+                sub={t('Consulter un praticien')}
+                onPress={() => chooseRole('/(auth)/login')}
+              />
+            </Panel>
+            <Panel style={{ paddingVertical: 8 }}>
+              <ListRow
+                left={<IconTile icon={Stethoscope} size={56} color={tones.provider.main} bg={tones.provider.soft} />}
+                title={t('Praticien')}
+                sub={t('Espace professionnel')}
+                onPress={() => chooseRole('/(auth)/login-provider')}
+              />
+            </Panel>
           </Pressable>
         </Pressable>
       </Modal>
-    </SafeAreaView>
+    </Screen>
+  );
+}
+
+/** Praticiens réels de la plateforme, en orbite ; sans praticien chargé, le logo et les moyens de consultation. */
+function DoctorOrbit({ doctors }: { doctors: Doctor[] }) {
+  const [main, ...others] = doctors;
+  const spots = [
+    { left: 26, top: 34 },
+    { right: 22, top: 56 },
+    { left: 52, bottom: 0 },
+  ] as const;
+  const fallback = [Video, MessageCircle, Phone];
+  const ring = (d: number) => ({
+    position: 'absolute' as const,
+    width: d,
+    height: d,
+    borderRadius: d / 2,
+    borderWidth: 1.5,
+    borderColor: 'rgba(15,110,86,0.18)',
+    left: 150 - d / 2,
+    top: 140 - d / 2,
+  });
+  return (
+    <View className="self-center mb-4" style={{ width: 300, height: 280 }} accessible={false}>
+      <View style={ring(280)} />
+      <View style={ring(188)} />
+      <View style={{ position: 'absolute', width: 14, height: 14, borderRadius: 7, right: 62, bottom: 38, backgroundColor: colors.soft }} />
+      <View style={{ position: 'absolute', width: 9, height: 9, borderRadius: 5, left: 154, top: 8, backgroundColor: colors.accent }} />
+      <View style={[{ position: 'absolute', left: 89, top: 79, borderRadius: 61, borderWidth: 5, borderColor: colors.white, backgroundColor: colors.white }, shadows.float]}>
+        {main ? (
+          <Avatar initials={main.initials} uri={main.avatarUrl} size={112} />
+        ) : (
+          <View style={{ width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight }}>
+            <BrandGlyph size={66} color={colors.primary} cameraColor={colors.primaryLight} />
+          </View>
+        )}
+      </View>
+      {spots.map((spot, i) => {
+        const d = others[i];
+        const Icon = fallback[i];
+        return (
+          <View key={i} style={[{ position: 'absolute', borderRadius: 36, borderWidth: 4, borderColor: colors.white, backgroundColor: colors.white, ...spot }, shadows.float]}>
+            {d ? (
+              <Avatar initials={d.initials} uri={d.avatarUrl} size={62} />
+            ) : (
+              <View style={{ width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight }}>
+                <Icon color={colors.primary} size={26} />
+              </View>
+            )}
+          </View>
+        );
+      })}
+    </View>
   );
 }

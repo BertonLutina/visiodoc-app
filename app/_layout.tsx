@@ -8,11 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import {
-  Fraunces_500Medium,
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
-import {
+  Mulish_300Light,
   Mulish_400Regular,
   Mulish_500Medium,
   Mulish_600SemiBold,
@@ -96,9 +92,7 @@ export default function RootLayout() {
   useImmersiveNavigationBar();
 
   const [fontsLoaded] = useFonts({
-    Fraunces_500Medium,
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
+    Mulish_300Light,
     Mulish_400Regular,
     Mulish_500Medium,
     Mulish_600SemiBold,

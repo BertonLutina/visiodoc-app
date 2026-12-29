@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Trash2 } from 'lucide-react-native';
-import { FormTextInput, KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Card, SectionTitle } from '@/components/ui';
+import { AlertTriangle, CheckCircle2, FileText, PenLine, Pill, Plus, Trash2 } from 'lucide-react-native';
+import { FormTextInput } from '@/components/KeyboardForm';
+import { Avatar, Button, ErrorNote } from '@/components/ui';
+import { EmptyState, IconTile, ListRow, Panel, Screen, SearchField, SectionHeader, TopBar } from '@/components/layout';
 import { PrescriptionStatusBadge } from '@/components/PrescriptionStatusBadge';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,8 +27,6 @@ type Line = DraftLine & { key: string };
 
 let nextKey = 0;
 const keyed = (l: DraftLine): Line => ({ ...l, key: `l${++nextKey}` });
-
-const inputClass = 'border border-line rounded-2xl bg-surface px-4 py-2.5 font-sans text-ink text-base';
 
 /**
  * Ordonnance structurée du prestataire pour une consultation (adulte ou enfant) : brouillon, lignes de
@@ -169,179 +167,196 @@ export default function ProviderPrescriptionScreen() {
   };
 
   const field = (line: Line, label: string, value: string, onChange: (v: string) => void, numeric = false) => (
-    <View className="mt-2">
-      <Text className="font-sans text-xs text-muted mb-1">{label}</Text>
+    <View className="flex-1">
+      <Text className="font-sans-semibold text-xs text-muted mb-1.5 ml-1">{label}</Text>
       <FormTextInput
         value={value}
         onChangeText={onChange}
         editable={busy === null}
         keyboardType={numeric ? 'number-pad' : 'default'}
-        className={inputClass}
+        className="font-sans-bold text-ink"
+        style={{ minHeight: 48, borderRadius: 16, paddingHorizontal: 13, fontSize: 15, backgroundColor: '#FFF7F0' }}
         placeholderTextColor={colors.muted}
         accessibilityLabel={`${label} ${line.name}`.trim()}
       />
     </View>
   );
 
-  return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={goBack} className="p-1 mr-2" accessibilityRole="button" accessibilityLabel={t('Retour')}>
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Ordonnance numérique')}</Text>
-      </View>
-
-      {loading && !ctx ? (
-        <View className="flex-1 items-center justify-center">
+  const header = <TopBar title={t('Ordonnance numérique')} onBack={goBack} />;
+  if (loadError || !ctx) {
+    return (
+      <Screen tone="provider" header={header} contentStyle={{ justifyContent: 'center' }}>
+        {loading ? (
           <ActivityIndicator color={colors.accent} />
+        ) : (
+          <EmptyState icon={FileText} title={loadError ?? t('Consultation introuvable ou accès refusé.')}>
+            <Button label={t('Réessayer')} onPress={load} />
+          </EmptyState>
+        )}
+      </Screen>
+    );
+  }
+
+  const patientSub = [
+    ctx.isChild ? t('Enfant') : t('Patient'),
+    ctx.age != null ? `${ctx.age} ${t('ans')}` : null,
+    ctx.isChild ? (ctx.weightKg != null ? t('Poids : {weight} kg', { weight: ctx.weightKg }) : t('Poids non renseigné.')) : null,
+  ].filter(Boolean).join(' · ');
+  const initials = (ctx.patientName ?? '').split(/\s+/).map((w) => w.charAt(0)).slice(0, 2).join('').toUpperCase() || '?';
+  const noAllergy = ctx.allergies === '';
+
+  return (
+    <Screen form tone="provider" header={header}>
+      <Panel className="mb-4">
+        <View className="flex-row items-center">
+          <Avatar initials={initials} size={56} />
+          <View className="flex-1 ml-3">
+            <Text className="font-sans-extrabold text-ink" style={{ fontSize: 17 }}>{ctx.patientName || t('Consultation pour un enfant')}</Text>
+            <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13.5 }}>{patientSub}</Text>
+          </View>
         </View>
-      ) : loadError || !ctx ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Text className="font-sans text-ink text-center">{loadError ?? t('Consultation introuvable ou accès refusé.')}</Text>
-          <Pressable onPress={load} className="mt-4 rounded-full bg-primary px-6 py-3" accessibilityRole="button">
-            <Text className="text-white font-sans-bold">{t('Réessayer')}</Text>
-          </Pressable>
+        <View className="flex-row items-center mt-3.5 px-3.5 py-3" style={{ borderRadius: 18, backgroundColor: noAllergy ? '#EDF1EF' : '#FDECEC' }}>
+          <AlertTriangle color={noAllergy ? colors.muted : '#B42318'} size={19} />
+          <Text className="flex-1 font-sans-bold ml-2.5" style={{ color: noAllergy ? colors.body : '#B42318', fontSize: 14, lineHeight: 20 }}>
+            {ctx.allergies === null
+              ? t('Allergies : information indisponible. Demandez avant de prescrire.')
+              : ctx.allergies
+                ? t('Allergies connues : {list}', { list: ctx.allergies })
+                : t('Aucune allergie renseignée.')}
+          </Text>
         </View>
+      </Panel>
+
+      {ctx.prescription ? (
+        <View className="flex-row items-center justify-between mb-3 px-1">
+          <Text className="font-sans-bold text-ink">{ctx.prescription.number}</Text>
+          <PrescriptionStatusBadge status={ctx.prescription.status} />
+        </View>
+      ) : null}
+
+      {signed ? (
+        <Text className="font-sans text-sm text-muted mb-3">{t('Ordonnance signée : elle ne peut plus être modifiée.')}</Text>
       ) : (
-        <KeyboardForm contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
-            <Card className="mb-3">
-              <Text className="font-sans text-xs text-muted">{ctx.isChild ? t('Enfant') : t('Patient')}</Text>
-              <Text className="font-sans-bold text-ink mt-0.5">
-                {ctx.patientName || t('Consultation pour un enfant')}
-                {ctx.age != null ? ` · ${ctx.age} ${t('ans')}` : ''}
-              </Text>
-              {ctx.isChild ? (
-                <Text className="font-sans text-xs text-muted mt-1">
-                  {ctx.weightKg != null ? t('Poids : {weight} kg', { weight: ctx.weightKg }) : t('Poids non renseigné.')}
-                </Text>
-              ) : null}
-              <Text className={`font-sans-semibold text-sm mt-2 ${ctx.allergies === '' ? 'text-muted' : 'text-danger'}`}>
-                {ctx.allergies === null
-                  ? t('Allergies : information indisponible. Demandez avant de prescrire.')
-                  : ctx.allergies
-                    ? t('Allergies connues : {list}', { list: ctx.allergies })
-                    : t('Aucune allergie renseignée.')}
-              </Text>
-            </Card>
-
-            {ctx.prescription ? (
-              <View className="flex-row items-center justify-between mb-3">
-                <Text className="font-sans-bold text-ink">{ctx.prescription.number}</Text>
-                <PrescriptionStatusBadge status={ctx.prescription.status} />
-              </View>
-            ) : null}
-
-            {signed ? (
-              <Text className="font-sans text-xs text-muted mb-3">{t('Ordonnance signée : elle ne peut plus être modifiée.')}</Text>
-            ) : (
-              <View className="mb-3">
-                <FormTextInput
-                  value={query}
-                  onChangeText={setQuery}
-                  editable={busy === null}
-                  placeholder={t('Rechercher un médicament')}
-                  placeholderTextColor={colors.muted}
-                  accessibilityLabel={t('Rechercher un médicament')}
-                  className={inputClass}
+        <View className="mb-1">
+          <SearchField
+            className="mb-2"
+            value={query}
+            onChangeText={setQuery}
+            editable={busy === null}
+            placeholder={t('Rechercher un médicament')}
+            accessibilityLabel={t('Rechercher un médicament')}
+          />
+          {query.trim() ? (
+            <Panel style={{ paddingVertical: 4 }}>
+              {results.map((m) => (
+                <ListRow
+                  key={m.id}
+                  icon={Pill}
+                  title={m.name}
+                  sub={[m.activeIngredient, m.strength, m.form].filter(Boolean).join(' · ')}
+                  right={<Plus color={colors.accent} size={20} />}
+                  divider
+                  onPress={() =>
+                    addLine({
+                      ...emptyLine(m.name),
+                      dosage: m.strength ?? '',
+                      medicationId: m.id,
+                      activeIngredient: m.activeIngredient,
+                      form: m.form,
+                      route: m.route,
+                    })
+                  }
                 />
-                {results.map((m) => (
-                  <Pressable
-                    key={m.id}
-                    accessibilityRole="button"
-                    onPress={() =>
-                      addLine({
-                        ...emptyLine(m.name),
-                        dosage: m.strength ?? '',
-                        medicationId: m.id,
-                        activeIngredient: m.activeIngredient,
-                        form: m.form,
-                        route: m.route,
-                      })
-                    }
-                    className="border-b border-line py-2.5 px-1"
-                  >
-                    <Text className="font-sans-semibold text-ink">{m.name}</Text>
-                    <Text className="font-sans text-xs text-muted">{[m.activeIngredient, m.strength, m.form].filter(Boolean).join(' · ')}</Text>
-                  </Pressable>
-                ))}
-                {query.trim() ? (
-                  <Pressable accessibilityRole="button" onPress={() => addLine(emptyLine(query.trim()))} className="py-2.5 px-1">
-                    <Text className="font-sans-semibold text-primary">{t('Ajouter « {name} » en saisie libre', { name: query.trim() })}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            )}
-
-            <SectionTitle>{t('Médicaments')}</SectionTitle>
-            {lines.length === 0 ? <Text className="font-sans text-muted mb-3">{t('Aucun médicament renseigné.')}</Text> : null}
-            {lines.map((line, index) =>
-              signed ? (
-                <Card key={line.key} className="mb-3">
-                  <Text className="font-sans-bold text-ink">{`${index + 1}. ${line.name}`}</Text>
-                  <Text className="font-sans text-sm text-muted mt-1">
-                    {[line.dosage, line.form, line.dosePerIntake, line.frequency, line.durationDays ? t('{days} j', { days: line.durationDays }) : null, line.totalQuantity]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
-                  {line.instructions ? <Text className="font-sans text-sm text-ink mt-1">{line.instructions}</Text> : null}
-                </Card>
-              ) : (
-                <Card key={line.key} className="mb-3">
-                  <View className="flex-row items-center justify-between">
-                    <Text className="font-sans-bold text-ink flex-1 mr-2">{`${index + 1}. ${line.name}`}</Text>
-                    <Pressable
-                      onPress={() => change(lines.filter((l) => l.key !== line.key))}
-                      disabled={busy !== null}
-                      className="p-1"
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t('Retirer')} ${line.name}`}
-                    >
-                      <Trash2 color={colors.muted} size={18} />
-                    </Pressable>
-                  </View>
-                  {field(line, t('Dosage'), line.dosage, (v) => edit(line.key, { dosage: v }))}
-                  {field(line, t('Fréquence'), line.frequency, (v) => edit(line.key, { frequency: v }))}
-                  {field(
-                    line,
-                    t('Durée (jours)'),
-                    line.durationDays === null ? '' : String(line.durationDays),
-                    (v) => {
-                      const digits = v.replace(/\D/g, '').slice(0, 4);
-                      edit(line.key, { durationDays: digits ? Number(digits) : null });
-                    },
-                    true,
-                  )}
-                  {field(line, t('Instructions'), line.instructions, (v) => edit(line.key, { instructions: v }))}
-                </Card>
-              ),
-            )}
-
-            {message ? (
-              <Text className={`font-sans mb-3 ${message.tone === 'error' ? 'text-danger' : 'text-ink'}`} accessibilityLiveRegion="polite">
-                {message.text}
-              </Text>
-            ) : null}
-
-            {signed ? null : confirming ? (
-              <Card className="mb-3">
-                <Text className="font-sans-semibold text-ink mb-3">
-                  {t("La signature est définitive. Signer l'ordonnance de {name} avec le n° d'Ordre {license} ?", {
-                    name: ctx.patientName || t('enfant'),
-                    license: ctx.license,
-                  })}
-                </Text>
-                <Button label={t('Confirmer la signature')} variant="accent" onPress={onSign} loading={busy === 'sign'} disabled={busy !== null} className="mb-2" />
-                <Button label={t('Annuler')} variant="outline" onPress={() => setConfirming(false)} disabled={busy !== null} />
-              </Card>
-            ) : (
-              <>
-                <Button label={t('Enregistrer le brouillon')} variant="outline" onPress={onSave} loading={busy === 'save'} disabled={busy !== null || lines.length === 0} className="mb-3" />
-                <Button label={t("Signer l'ordonnance")} variant="accent" onPress={askToSign} disabled={busy !== null || lines.length === 0} />
-              </>
-            )}
-        </KeyboardForm>
+              ))}
+              <Pressable accessibilityRole="button" onPress={() => addLine(emptyLine(query.trim()))} className="justify-center px-1" style={{ minHeight: 52 }}>
+                <Text className="font-sans-bold text-accent">{t('Ajouter « {name} » en saisie libre', { name: query.trim() })}</Text>
+              </Pressable>
+            </Panel>
+          ) : null}
+        </View>
       )}
-    </SafeAreaView>
+
+      <SectionHeader title={t('Médicaments')} className="mt-4 mb-3" />
+      {lines.length === 0 ? <Text className="font-sans text-muted mb-4">{t('Aucun médicament renseigné.')}</Text> : null}
+      {lines.map((line, index) => (
+        <Panel key={line.key} className="mb-3">
+          <View className="flex-row items-center">
+            <IconTile icon={Pill} />
+            <View className="flex-1 mx-3">
+              <Text className="font-sans-extrabold text-ink" style={{ fontSize: 16 }}>{`${index + 1}. ${line.name}`}</Text>
+              {signed ? (
+                <Text className="font-sans text-sm text-muted mt-0.5">
+                  {[line.dosage, line.form, line.dosePerIntake, line.frequency, line.durationDays ? t('{days} j', { days: line.durationDays }) : null, line.totalQuantity]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              ) : line.form ? (
+                <Text className="font-sans text-sm text-muted mt-0.5">{line.form}</Text>
+              ) : null}
+            </View>
+            {signed ? null : (
+              <Pressable
+                onPress={() => change(lines.filter((l) => l.key !== line.key))}
+                disabled={busy !== null}
+                hitSlop={6}
+                className="items-center justify-center"
+                style={{ width: 44, height: 44 }}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('Retirer')} ${line.name}`}
+              >
+                <Trash2 color="#C22020" size={20} />
+              </Pressable>
+            )}
+          </View>
+          {signed ? (
+            line.instructions ? <Text className="font-sans-medium text-sm text-ink mt-2.5">{line.instructions}</Text> : null
+          ) : (
+            <>
+              <View className="flex-row mt-3.5" style={{ gap: 9 }}>
+                {field(line, t('Dosage'), line.dosage, (v) => edit(line.key, { dosage: v }))}
+                {field(line, t('Fréquence'), line.frequency, (v) => edit(line.key, { frequency: v }))}
+                {field(
+                  line,
+                  t('Durée (jours)'),
+                  line.durationDays === null ? '' : String(line.durationDays),
+                  (v) => {
+                    const digits = v.replace(/\D/g, '').slice(0, 4);
+                    edit(line.key, { durationDays: digits ? Number(digits) : null });
+                  },
+                  true,
+                )}
+              </View>
+              <View className="flex-row mt-3">{field(line, t('Instructions'), line.instructions, (v) => edit(line.key, { instructions: v }))}</View>
+            </>
+          )}
+        </Panel>
+      ))}
+
+      {message?.tone === 'error' ? <ErrorNote>{message.text}</ErrorNote> : null}
+      {message?.tone === 'ok' ? (
+        <View className="flex-row items-center justify-center my-3" accessibilityLiveRegion="polite">
+          <CheckCircle2 color={colors.primary} size={19} />
+          <Text className="font-sans-bold text-primary ml-2">{message.text}</Text>
+        </View>
+      ) : null}
+
+      {signed ? null : confirming ? (
+        <Panel className="mt-1">
+          <Text className="font-sans-bold text-ink mb-4" style={{ fontSize: 15.5, lineHeight: 23 }}>
+            {t("La signature est définitive. Signer l'ordonnance de {name} avec le n° d'Ordre {license} ?", {
+              name: ctx.patientName || t('enfant'),
+              license: ctx.license,
+            })}
+          </Text>
+          <Button label={t('Confirmer la signature')} icon={PenLine} onPress={onSign} loading={busy === 'sign'} disabled={busy !== null} className="mb-2.5" />
+          <Button label={t('Annuler')} variant="outline" onPress={() => setConfirming(false)} disabled={busy !== null} />
+        </Panel>
+      ) : (
+        <View className="mt-1" style={{ gap: 10 }}>
+          <Button label={t('Enregistrer le brouillon')} variant="outline" onPress={onSave} loading={busy === 'save'} disabled={busy !== null || lines.length === 0} />
+          <Button label={t("Signer l'ordonnance")} arrow onPress={askToSign} disabled={busy !== null || lines.length === 0} />
+        </View>
+      )}
+    </Screen>
   );
 }

@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { FormTextInput, KeyboardForm } from '@/components/KeyboardForm';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, ChevronLeft, Plus, X } from 'lucide-react-native';
-import { Button } from '@/components/ui';
+import { Check, Plus, Stethoscope, X } from 'lucide-react-native';
+import { Button, ErrorNote } from '@/components/ui';
+import { BigTitle, FilledCard, Panel, Screen, SearchField, TopBar } from '@/components/layout';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -70,99 +69,70 @@ export default function SpecializationsScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Spécialisation')}</Text>
-      </View>
+    <Screen form tone="provider" header={<TopBar title={t('Spécialisation')} />}>
+      <BigTitle text={t('Choisissez votre spécialisation.').replace(/\.$/, '')} lightWords={2} size={30} />
 
-      <KeyboardForm contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
-        <Text className="font-sans text-sm text-muted mb-3">
-          {t('Choisissez votre spécialisation.')}
+      {selected.map((s) => {
+        const waiting = !catalogKeys.has(norm(s));
+        return (
+          <FilledCard key={s} className="mb-3" onPress={() => toggle(s)}>
+            <View className="flex-row items-center">
+              <Stethoscope color={colors.white} size={26} />
+              <View className="flex-1 mx-3.5">
+                <Text className="font-sans-extrabold text-white" style={{ fontSize: 18 }}>{s}</Text>
+                {waiting ? <Text className="font-sans-semibold text-white mt-0.5" style={{ fontSize: 13 }}>{t('en attente')}</Text> : null}
+              </View>
+              <X color={colors.white} size={20} />
+            </View>
+          </FilledCard>
+        );
+      })}
+      {!loading && selected.some((s) => !catalogKeys.has(norm(s))) ? (
+        <Text className="font-sans text-muted mb-3" style={{ fontSize: 13, lineHeight: 19 }}>
+          {t("La spécialisation « en attente » reste visible sur votre profil mais ne rejoint la liste officielle qu'après validation par l'administrateur.")}
         </Text>
+      ) : null}
+      {!loading && selected.length === 0 ? <Text className="font-sans text-sm text-muted mb-3">{t('Aucune spécialisation sélectionnée.')}</Text> : null}
 
-        <View className="flex-row flex-wrap mb-4">
-          {selected.map((s) => (
+      <SearchField
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('Rechercher (ex : cardio, pédiatrie…)')}
+        accessibilityLabel={t('Rechercher (ex : cardio, pédiatrie…)')}
+      />
+
+      <Panel style={{ paddingVertical: 4 }}>
+        {query.trim() && !exact && !isSelected(query.trim()) ? (
+          <Pressable onPress={() => {
+            toggle(query.trim());
+            setQuery('');
+          }} accessibilityRole="button" className="flex-row items-center" style={{ minHeight: 56, borderBottomWidth: 1, borderBottomColor: colors.hairline }}>
+            <Plus color={colors.accent} size={18} />
+            <Text className="flex-1 font-sans-bold text-accent ml-2" numberOfLines={2}>{t('Proposer « {value} » (validation admin)', { value: query.trim() })}</Text>
+          </Pressable>
+        ) : null}
+        {results.map((s, i) => {
+          const on = isSelected(s);
+          return (
             <Pressable
               key={s}
               onPress={() => toggle(s)}
-              className="flex-row items-center bg-accent-50 rounded-full px-3 py-1.5 mr-2 mb-2"
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              className="flex-row items-center"
+              style={{ minHeight: 54, borderBottomWidth: i < results.length - 1 ? 1 : 0, borderBottomColor: colors.hairline }}
             >
-              <Text className="font-sans-semibold text-xs" style={{ color: '#9A3412' }}>
-                {s}
-                {!catalogKeys.has(norm(s)) ? ` · ${t('en attente')}` : ''}
-              </Text>
-              <X color="#9A3412" size={13} style={{ marginLeft: 6 }} />
+              <Text className={`flex-1 text-ink ${on ? 'font-sans-extrabold' : 'font-sans-medium'}`} style={{ fontSize: 15.5 }}>{s}</Text>
+              {on ? <Check color={colors.accent} size={20} /> : null}
             </Pressable>
-          ))}
-          {!loading && selected.some((s) => !catalogKeys.has(norm(s))) ? (
-            <Text className="font-sans text-xs text-muted w-full mt-1">
-              {t("La spécialisation « en attente » reste visible sur votre profil mais ne rejoint la liste officielle qu'après validation par l'administrateur.")}
-            </Text>
-          ) : null}
-          {!loading && selected.length === 0 ? (
-            <Text className="font-sans text-xs text-muted">{t('Aucune spécialisation sélectionnée.')}</Text>
-          ) : null}
-        </View>
+          );
+        })}
+        {results.length === 0 ? <Text className="font-sans text-sm text-muted py-4">{t('Aucun résultat.')}</Text> : null}
+      </Panel>
 
-        <FormTextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('Rechercher (ex : cardio, pédiatrie…)')}
-          placeholderTextColor={colors.muted}
-          autoCorrect={false}
-          className="rounded-2xl px-4 py-3.5 text-base text-ink bg-surface mb-3"
-          style={{ borderWidth: 1, borderColor: colors.line, fontFamily: 'Mulish_400Regular' }}
-        />
-
-        <View className="bg-surface rounded-3xl border border-line overflow-hidden">
-          {query.trim() && !exact && !isSelected(query.trim()) ? (
-            <Pressable
-              onPress={() => {
-                toggle(query.trim());
-                setQuery('');
-              }}
-              className="flex-row items-center px-4 py-3.5 border-b border-line"
-            >
-              <Plus color={colors.accent} size={16} />
-              <Text className="font-sans-semibold text-accent ml-2" numberOfLines={1}>
-                {t('Proposer « {value} » (validation admin)', { value: query.trim() })}
-              </Text>
-            </Pressable>
-          ) : null}
-          {results.map((s, i) => {
-            const on = isSelected(s);
-            return (
-              <Pressable
-                key={s}
-                onPress={() => toggle(s)}
-                className={`flex-row items-center px-4 py-3.5 ${
-                  i < results.length - 1 ? 'border-b border-line' : ''
-                }`}
-              >
-                <Text className={`flex-1 ${on ? 'font-sans-bold text-ink' : 'font-sans text-ink'}`}>{s}</Text>
-                {on ? <Check color={colors.accent} size={18} /> : null}
-              </Pressable>
-            );
-          })}
-          {results.length === 0 ? (
-            <Text className="font-sans text-sm text-muted px-4 py-4">{t('Aucun résultat.')}</Text>
-          ) : null}
-        </View>
-
-        {errorMsg ? (
-          <View className="bg-red-50 rounded-2xl px-4 py-3 mt-4">
-            <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-          </View>
-        ) : null}
-
-        <Button label={t('Enregistrer')} variant="accent" loading={saving} onPress={onSave} className="mt-5" />
-        <Pressable onPress={() => router.push('/provider/specialty-change')} className="self-center mt-4 p-2">
-          <Text className="font-sans-semibold text-sm text-accent underline">{t('Demander un changement de spécialité')}</Text>
-        </Pressable>
-      </KeyboardForm>
-    </SafeAreaView>
+      <ErrorNote className="mt-4">{errorMsg}</ErrorNote>
+      <Button label={t('Enregistrer')} arrow loading={saving} onPress={onSave} className="mt-5" />
+      <Button label={t('Demander un changement de spécialité')} variant="ghost" onPress={() => router.push('/provider/specialty-change')} className="mt-2" />
+    </Screen>
   );
 }

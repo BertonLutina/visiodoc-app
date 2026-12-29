@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Field } from '@/components/ui';
+import { Mail } from 'lucide-react-native';
+import { Button, ErrorNote, Field } from '@/components/ui';
 import { AvatarPicker } from '@/components/AvatarPicker';
 import { CountryPicker } from '@/components/CountryPicker';
 import { PhoneField } from '@/components/PhoneField';
-import { colors } from '@/theme/colors';
+import { toneForRole } from '@/theme/tones';
+import { Screen, TopBar } from '@/components/layout';
 import { authErrorMessage } from '@/utils/authError';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/i18n';
@@ -35,40 +34,27 @@ export default function ProfileEdit() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Modifier le profil')}</Text>
+    <Screen form tone={toneForRole(user?.role)} header={<TopBar title={t('Modifier le profil')} />}>
+      <View className="items-center mt-2 mb-7">
+        <AvatarPicker
+          initials={`${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase() || 'VD'}
+          size={116}
+          tone={user?.role === 'provider' ? 'clay' : 'primary'}
+        />
+        <Text className="font-sans text-muted mt-3" style={{ fontSize: 14 }}>{t('Touchez la photo pour la modifier')}</Text>
       </View>
-
-      <KeyboardForm contentContainerStyle={{ padding: 20, paddingTop: 12 }}>
-        <View className="items-center mb-6">
-          <AvatarPicker
-            initials={`${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase() || 'VD'}
-            size={96}
-            tone={user?.role === 'provider' ? 'clay' : 'primary'}
-          />
-          <Text className="font-sans text-xs text-muted mt-3">{t('Touchez la photo pour la modifier')}</Text>
-        </View>
         <Field label={t('Prénom')} placeholder="Marie" value={firstName} onChangeText={setFirstName} />
         <Field label={t('Nom')} placeholder="Konaté" value={lastName} onChangeText={setLastName} />
         <PhoneField label={t('Téléphone (facultatif)')} initialValue={user?.phone ?? ''} onChange={setPhone} />
         <CountryPicker label={t('Visiodoc du compte')} value={countryCode} onSelect={(c) => setCountryCode(c.code)} />
 
         {user?.email ? (
-          <Field label={t('Email')} value={user.email} editable={false} hint={t("L'email ne peut pas être modifié ici.")} />
+          <Field label={t('Email')} value={user.email} icon={Mail} editable={false} hint={t("L'email ne peut pas être modifié ici.")} />
         ) : null}
 
-        {errorMsg ? (
-          <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
-            <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
-          </View>
-        ) : null}
+        <ErrorNote>{errorMsg}</ErrorNote>
 
-        <Button label={t('Enregistrer')} loading={loading} onPress={onSave} className="mt-2" />
-      </KeyboardForm>
-    </SafeAreaView>
+        <Button label={t('Enregistrer')} loading={loading} onPress={onSave} arrow className="mt-2" />
+    </Screen>
   );
 }

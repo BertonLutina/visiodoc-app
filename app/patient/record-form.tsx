@@ -1,14 +1,12 @@
 import { DateField } from '@/components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
+import { Archive, Camera, Paperclip, Pill, Upload } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Field, SectionTitle } from '@/components/ui';
-import { colors } from '@/theme/colors';
+import { Button, ErrorNote, Field, FieldLabel } from '@/components/ui';
+import { Chips, ListGroup, ListRow, Screen, SectionHeader, TopBar } from '@/components/layout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { getMedicalRecords } from '@/services/patientApi';
@@ -219,98 +217,60 @@ export default function RecordForm() {
     ]);
   };
 
+  const severities = [
+    { key: 'none', label: t('Aucune') },
+    { key: 'mild', label: t('Légère') },
+    { key: 'moderate', label: t('Modérée') },
+    { key: 'severe', label: t('Sévère') },
+  ] as { key: MedicalRecordSeverity | 'none'; label: string }[];
+
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{isEdit ? t("Modifier l'entrée") : t('Nouvelle entrée')}</Text>
+    <Screen form tone="provider" header={<TopBar title={isEdit ? t("Modifier l'entrée") : t('Nouvelle entrée')} />}>
+      {recordsError ? <ErrorNote>{t('Erreur de chargement. Réessayez.')}</ErrorNote> : null}
+
+      <FieldLabel>{t('Type')}</FieldLabel>
+      <Chips wrap items={RECORD_KINDS.map((k) => ({ key: k, label: t(RECORD_KIND_META[k].label), icon: RECORD_KIND_META[k].icon }))} value={kind} onChange={setKind} className="mb-5" />
+
+      <Field label={t('Titre')} value={title} onChangeText={setTitle} placeholder={t('Ex: Paracétamol 1g')} />
+      <Field label={t('Description')} value={description} onChangeText={setDescription} placeholder={t('Détails (optionnel)')} multiline />
+      <Field label={t('Catégorie')} value={category} onChangeText={setCategory} placeholder={t('Optionnel')} />
+
+      <FieldLabel>{t('Gravité (optionnel)')}</FieldLabel>
+      <Chips wrap items={severities} value={severity ?? 'none'} onChange={(k) => setSeverity(k === 'none' ? undefined : k)} className="mb-5" />
+
+      {kind === 'prescription' ? (
+        <>
+          <SectionHeader title={t("Détails de l'ordonnance")} className="mt-2 mb-3" />
+          <Field label={t('Médicament')} icon={Pill} value={medicationName} onChangeText={setMedicationName} />
+          <View className="flex-row" style={{ gap: 12 }}>
+            <Field className="flex-1" label={t('Dosage')} value={dosage} onChangeText={setDosage} placeholder={t('Ex: 500mg')} />
+            <Field className="flex-1" label={t('Fréquence')} value={frequency} onChangeText={setFrequency} placeholder={t('Ex: 3x/jour')} />
+          </View>
+        </>
+      ) : null}
+
+      <View className="flex-row" style={{ gap: 12 }}>
+        <DateField label={t('Date de début')} value={startDate} onChange={setStartDate} className="flex-1" />
+        <DateField label={t('Date de fin')} value={endDate} onChange={setEndDate} minimumDate={startDate ? new Date(startDate) : undefined} className="flex-1" />
       </View>
 
-      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        {recordsError ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center mb-4">
-            <Text className="font-sans-semibold text-ink text-center">{t('Erreur de chargement. Réessayez.')}</Text>
-          </View>
-        ) : null}
+      <SectionHeader title={t('Pièce jointe')} className="mt-5 mb-3" />
+      <View className="flex-row mb-4" style={{ gap: 10 }}>
+        <Button label={t('Photo')} variant="outline" small icon={Camera} onPress={pickPhoto} className="flex-1" />
+        <Button label={t('Choisir un fichier')} variant="outline" small icon={Upload} onPress={pickDocument} style={{ flex: 1.5 }} />
+      </View>
+      {pickedFile ? <Text className="font-sans-semibold text-sm text-ink mb-4">{t('Sélectionné :')} {pickedFile.name}</Text> : null}
+      {(existing?.attachments ?? []).length > 0 ? (
+        <ListGroup className="mb-4">
+          {(existing?.attachments ?? []).map((a) => (
+            <ListRow key={a.path} icon={Paperclip} title={a.name} onPress={() => openAttachment(a.path)} />
+          ))}
+        </ListGroup>
+      ) : null}
 
-        <SectionTitle>{t('Type')}</SectionTitle>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
-          {RECORD_KINDS.map((k) => {
-            const on = k === kind;
-            return (
-              <Pressable
-                key={k}
-                onPress={() => setKind(k)}
-                className={`px-4 py-2 rounded-full mr-2 ${on ? 'bg-primary' : 'bg-surface border border-line'}`}
-              >
-                <Text className={`text-sm font-sans-semibold ${on ? 'text-white' : 'text-muted'}`}>
-                  {t(RECORD_KIND_META[k].label)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <Field label={t('Titre')} value={title} onChangeText={setTitle} placeholder={t('Ex: Paracétamol 1g')} />
-        <Field label={t('Description')} value={description} onChangeText={setDescription} placeholder={t('Détails (optionnel)')} multiline />
-        <Field label={t('Catégorie')} value={category} onChangeText={setCategory} placeholder={t('Optionnel')} />
-
-        <Text className="text-sm font-sans-semibold text-ink mb-2">{t('Gravité (optionnel)')}</Text>
-        <View className="flex-row mb-4">
-          {(
-            [
-              { key: undefined, label: t('Aucune') },
-              { key: 'mild', label: t('Légère') },
-              { key: 'moderate', label: t('Modérée') },
-              { key: 'severe', label: t('Sévère') },
-            ] as { key: MedicalRecordSeverity | undefined; label: string }[]
-          ).map((opt) => {
-            const on = opt.key === severity;
-            return (
-              <Pressable
-                key={opt.label}
-                onPress={() => setSeverity(opt.key)}
-                className={`px-3.5 py-2 rounded-full mr-2 ${on ? 'bg-primary' : 'bg-surface border border-line'}`}
-              >
-                <Text className={`text-sm font-sans-semibold ${on ? 'text-white' : 'text-muted'}`}>{opt.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {kind === 'prescription' ? (
-          <>
-            <SectionTitle>{t("Détails de l'ordonnance")}</SectionTitle>
-            <Field label={t('Médicament')} value={medicationName} onChangeText={setMedicationName} />
-            <Field label={t('Dosage')} value={dosage} onChangeText={setDosage} placeholder={t('Ex: 500mg')} />
-            <Field label={t('Fréquence')} value={frequency} onChangeText={setFrequency} placeholder={t('Ex: 3x/jour')} />
-          </>
-        ) : null}
-
-        <View className="flex-row">
-          <DateField label={t('Date de début')} value={startDate} onChange={setStartDate} className="flex-1 mr-2" />
-          <DateField label={t('Date de fin')} value={endDate} onChange={setEndDate} minimumDate={startDate ? new Date(startDate) : undefined} className="flex-1 ml-2" />
-        </View>
-
-        <SectionTitle>{t('Pièce jointe')}</SectionTitle>
-        <View className="flex-row mb-4">
-          <Button label={t('Photo')} variant="outline" onPress={pickPhoto} className="flex-1 mr-2" />
-          <Button label={t('Choisir un fichier')} variant="outline" onPress={pickDocument} className="flex-1 ml-2" />
-        </View>
-        {pickedFile ? <Text className="font-sans text-sm text-muted mb-4">{t('Sélectionné :')} {pickedFile.name}</Text> : null}
-        {(existing?.attachments ?? []).map((a) => (
-          <Pressable key={a.path} onPress={() => openAttachment(a.path)} className="mb-1">
-            <Text className="font-sans text-sm text-accent underline">📎 {a.name}</Text>
-          </Pressable>
-        ))}
-
-        {error ? <Text className="font-sans-semibold text-sm text-danger mb-4">{error}</Text> : null}
-
-        <Button label={t('Enregistrer')} onPress={onSave} loading={saving} className="mb-3" />
-        {isEdit ? <Button label={t('Archiver')} variant="outline" onPress={onArchive} /> : null}
-      </KeyboardForm>
-    </SafeAreaView>
+      <ErrorNote>{error}</ErrorNote>
+      <Button label={t('Enregistrer')} onPress={onSave} loading={saving} arrow className="mt-2 mb-3" />
+      {isEdit ? <Button label={t('Archiver')} variant="danger" icon={Archive} onPress={onArchive} /> : null}
+    </Screen>
   );
 }

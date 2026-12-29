@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import { Button } from '@/components/ui';
-import { colors } from '@/theme/colors';
+import { IconTile, Panel } from '@/components/layout';
 import { useT } from '@/i18n';
 
 /**
@@ -14,14 +14,14 @@ import { useT } from '@/i18n';
 export function SignInForPricing({ signedIn, className = '' }: { signedIn: boolean; className?: string }) {
   const t = useT();
   return (
-    <View className={`bg-surface border border-line rounded-3xl p-5 items-center ${className}`}>
-      <View className="w-12 h-12 rounded-2xl bg-sand items-center justify-center mb-3">
-        <Lock color={colors.clay} size={22} />
+    <Panel className={className}>
+      <View className="flex-row items-center">
+        <IconTile icon={Lock} />
+        <Text className="flex-1 font-sans-bold text-ink ml-3" style={{ fontSize: 15, lineHeight: 21 }}>
+          {t('Connecte-toi pour voir le tarif et les disponibilités')}
+        </Text>
       </View>
-      <Text className="font-sans-semibold text-ink text-center mb-4">
-        {t('Connecte-toi pour voir le tarif et les disponibilités')}
-      </Text>
-      {!signedIn && <Button label={t('Se connecter')} onPress={() => router.push('/(auth)/login')} />}
-    </View>
+      {!signedIn && <Button label={t('Se connecter')} variant="outline" small className="mt-3.5" onPress={() => router.push('/(auth)/login')} />}
+    </Panel>
   );
 }

@@ -1,10 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search } from 'lucide-react-native';
-import { Avatar, Card } from '@/components/ui';
-import { colors } from '@/theme/colors';
+import { FolderHeart } from 'lucide-react-native';
+import { Avatar, Badge, ErrorNote } from '@/components/ui';
+import { BigTitle, EmptyState, Panel, Screen, SearchField } from '@/components/layout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
 import { getPatients, getLatestRecordByPatient } from '@/services/providerApi';
@@ -34,30 +33,11 @@ export default function ProviderRecords() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="px-5 pt-2">
-        <Text className="font-serif-bold text-3xl text-ink mb-4" style={{ letterSpacing: -0.3 }}>
-          {t('Dossiers médicaux')}
-        </Text>
-        <View className="flex-row items-center border border-line rounded-2xl px-4 py-1 bg-surface">
-          <Search color={colors.muted} size={18} />
-          <TextInput
-            placeholder={t('Rechercher un dossier...')}
-            placeholderTextColor={colors.muted}
-            value={query}
-            onChangeText={setQuery}
-            className="flex-1 ml-2 py-3 text-base text-ink"
-            style={{ fontFamily: 'Mulish_400Regular' }}
-          />
-        </View>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 12 }}>
-        {patientsError ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center">
-            <Text className="font-sans-semibold text-ink text-center">{t('Erreur de chargement. Réessayez.')}</Text>
-          </View>
-        ) : null}
+    <Screen tone="provider" tabs>
+      <BigTitle text={t('Dossiers médicaux')} />
+      <SearchField placeholder={t('Rechercher un dossier...')} accessibilityLabel={t('Rechercher un dossier...')} value={query} onChangeText={setQuery} />
+      {patientsError ? <ErrorNote>{t('Erreur de chargement. Réessayez.')}</ErrorNote> : null}
+      <View className="flex-row flex-wrap" style={{ margin: -6 }}>
         {list.map((p) => {
           const last = latestByPatient?.get(p.id);
           const lastLabel = latestError
@@ -65,27 +45,20 @@ export default function ProviderRecords() {
             : last
               ? `${t(RECORD_KIND_META[last.kind].label)} · ${last.date}`
               : t('Aucun dossier pour le moment');
+          const open = () => router.push(patientRoute(p) as never);
           return (
-            <Pressable key={p.id} onPress={() => router.push(patientRoute(p))}>
-              <Card className="mb-3 flex-row items-center">
-                <Avatar initials={p.initials} size={44} tone="light" />
-                <View className="flex-1 ml-3.5">
-                  <Text className="font-sans-bold text-ink">
-                    {p.firstName} {p.lastName}
-                    {p.childId ? ` (${t('Enfant')})` : ''}
-                  </Text>
-                  <Text className="font-sans text-xs text-muted mt-0.5">{lastLabel}</Text>
-                </View>
-              </Card>
-            </Pressable>
+            <View key={p.id} style={{ width: '50%', padding: 6 }}>
+              <Panel onPress={open} style={{ flex: 1, alignItems: 'center' }}>
+                <Avatar initials={p.initials} size={62} />
+                <Text className="font-sans-extrabold text-ink text-center mt-2.5" style={{ fontSize: 15.5 }}>{p.firstName} {p.lastName}</Text>
+                {p.childId ? <View className="mt-1.5" style={{ alignItems: 'center' }}><Badge label={t('Enfant')} /></View> : null}
+                <Text className="font-sans text-muted text-center mt-1.5" style={{ fontSize: 13, lineHeight: 18 }}>{lastLabel}</Text>
+              </Panel>
+            </View>
           );
         })}
-        {!patientsError && list.length === 0 ? (
-          <View className="bg-surface border border-line rounded-3xl p-6 items-center">
-            <Text className="font-sans-semibold text-ink text-center">{t('Aucun patient pour le moment')}</Text>
-          </View>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+      {!patientsError && list.length === 0 ? <EmptyState icon={FolderHeart} title={t('Aucun patient pour le moment')} /> : null}
+    </Screen>
   );
 }

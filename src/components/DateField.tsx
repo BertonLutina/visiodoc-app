@@ -3,6 +3,8 @@ import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar, Clock, X } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { FieldLabel, fieldBox } from '@/components/ui';
+import { useTone } from '@/components/layout';
 import { appLocale } from '@/i18n/core';
 import { useT } from '@/i18n';
 
@@ -49,6 +51,7 @@ export function DateField({
   className = '',
 }: Props) {
   const t = useT();
+  const c = useTone();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(() => parse(value, mode));
   const Icon = mode === 'time' ? Clock : Calendar;
@@ -84,7 +87,7 @@ export function DateField({
       display={Platform.OS === 'ios' ? (mode === 'date' ? 'inline' : 'spinner') : 'default'}
       themeVariant="light"
       textColor={colors.ink}
-      accentColor={colors.primary}
+      accentColor={c.main}
       style={Platform.OS === 'ios' ? { alignSelf: 'center', width: '100%', minHeight: mode === 'date' ? 340 : 216 } : undefined}
       is24Hour
       locale={appLocale()}
@@ -98,14 +101,14 @@ export function DateField({
 
   return (
     <View className={`mb-4 ${className}`}>
-      {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
+      {label ? <FieldLabel>{label}</FieldLabel> : null}
       <Pressable
         onPress={show}
-        className="flex-row items-center rounded-2xl px-4 py-3.5 bg-surface"
-        style={{ borderWidth: 1, borderColor: colors.line }}
+        className="flex-row items-center px-4 py-3"
+        style={fieldBox}
       >
         <Icon color={colors.muted} size={18} />
-        <Text className={`flex-1 ml-2.5 text-base ${shown ? 'text-ink' : 'text-muted'}`} numberOfLines={1}>
+        <Text className={`flex-1 ml-2.5 font-sans-medium text-base ${shown ? 'text-ink' : 'text-muted'}`} numberOfLines={1}>
           {shown || placeholder || t('Choisir une date')}
         </Text>
         {value ? (
@@ -132,7 +135,7 @@ export function DateField({
                   }}
                   hitSlop={10}
                 >
-                  <Text className="text-primary font-sans-bold">{t('Valider')}</Text>
+                  <Text className="font-sans-bold" style={{ color: c.main }}>{t('Valider')}</Text>
                 </Pressable>
               </View>
               {picker}

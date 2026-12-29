@@ -1,9 +1,8 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { Card } from '@/components/ui';
+import { ActivityIndicator, Text } from 'react-native';
+import { Coins, Percent } from 'lucide-react-native';
+import { ErrorNote } from '@/components/ui';
+import { FilledCard, ListGroup, ListRow, Screen, TopBar } from '@/components/layout';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -25,34 +24,22 @@ export default function FeeScreen() {
       : `${Math.round(data.feePercent * 1000) / 10} %`;
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2" accessibilityRole="button" accessibilityLabel={t('Retour')}>
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Tarif consultation')}</Text>
-      </View>
-      <View className="px-5 pt-2">
-        {loading ? <ActivityIndicator color={colors.accent} /> : null}
-        {error ? <Text className="font-sans-semibold text-sm text-danger mb-3">{error}</Text> : null}
-        {!loading && !error ? (
-          <>
-            {[
-              { label: t('Tarif de la consultation'), value: amount(data?.gross) },
-              { label: t('Frais de service de la plateforme'), value: percent },
-              { label: t('Montant net perçu'), value: amount(data?.net) },
-            ].map((row) => (
-              <Card key={row.label} className="mb-3">
-                <Text className="font-sans text-xs text-muted">{row.label}</Text>
-                <Text className="font-serif-bold text-2xl text-ink mt-1">{row.value}</Text>
-              </Card>
-            ))}
-            <Text className="font-sans text-sm text-muted">
-              {t('Le tarif est fixé par la plateforme et ne peut pas être modifié ici.')}
-            </Text>
-          </>
-        ) : null}
-      </View>
-    </SafeAreaView>
+    <Screen tone="provider" header={<TopBar title={t('Tarif consultation')} />}>
+      {loading ? <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} /> : null}
+      <ErrorNote>{error}</ErrorNote>
+      {!loading && !error ? (
+        <>
+          <FilledCard className="mb-4">
+            <Text className="font-sans-semibold text-white" style={{ fontSize: 14.5 }}>{t('Montant net perçu')}</Text>
+            <Text className="font-sans-extrabold text-white mt-1" style={{ fontSize: 38, letterSpacing: -1.2 }} numberOfLines={1} adjustsFontSizeToFit>{amount(data?.net)}</Text>
+          </FilledCard>
+          <ListGroup>
+            <ListRow icon={Coins} title={t('Tarif de la consultation')} right={<Text className="font-sans-extrabold text-ink" style={{ fontSize: 16 }}>{amount(data?.gross)}</Text>} />
+            <ListRow icon={Percent} title={t('Frais de service de la plateforme')} right={<Text className="font-sans-extrabold text-ink" style={{ fontSize: 16 }}>{percent}</Text>} />
+          </ListGroup>
+          <Text className="font-sans text-muted mt-4 mx-1" style={{ fontSize: 14, lineHeight: 21 }}>{t('Le tarif est fixé par la plateforme et ne peut pas être modifié ici.')}</Text>
+        </>
+      ) : null}
+    </Screen>
   );
 }

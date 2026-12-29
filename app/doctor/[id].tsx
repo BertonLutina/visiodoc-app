@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Video, MessageCircle, Phone, CalendarX } from 'lucide-react-native';
-import { KeyboardForm } from '@/components/KeyboardForm';
-import { Avatar, Button, SectionTitle, Stars } from '@/components/ui';
+import { Video, MapPin, MessageCircle, Phone, CalendarX, Stethoscope } from 'lucide-react-native';
+import { Button, Eyebrow, Rating } from '@/components/ui';
+import { BackButton, BigTitle, EmptyState, IconTile, Panel, QuickActions, Screen, SectionHeader, TopBar } from '@/components/layout';
+import { SlotGrid } from '@/components/SlotGrid';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { formatDoctorFee } from '@/utils/format';
 import { SignInForPricing } from '@/components/SignInForPricing';
 import { getCountry } from '@/config/countries';
 import { colors } from '@/theme/colors';
+import { shadows } from '@/theme/tones';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabaseConfigured } from '@/lib/supabase';
 import { useAsync } from '@/hooks/useAsync';
@@ -279,86 +280,72 @@ export default function DoctorProfile() {
 
   if (doctorLoading || !doctor) {
     return (
-      <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-        <View className="flex-row items-center px-5 pt-2 pb-2">
-          <Pressable onPress={() => router.back()} className="p-1 mr-2">
-            <ChevronLeft color={colors.ink} size={26} />
-          </Pressable>
-          <Text className="font-sans-bold text-lg text-ink">{t('Profil du praticien')}</Text>
-        </View>
-        <View className="flex-1 items-center justify-center px-8">
-          {doctorLoading ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <>
-              <Text className="font-sans text-muted text-center mb-4">
-                {doctorError ?? t("Ce praticien n'est plus réservable.")}
-              </Text>
-              {doctorError ? <Button label={t('Réessayer')} variant="outline" onPress={reloadDoctor} /> : null}
-            </>
-          )}
-        </View>
-      </SafeAreaView>
+      <Screen header={<TopBar title={t('Profil du praticien')} />} contentStyle={{ justifyContent: 'center' }}>
+        {doctorLoading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <EmptyState icon={Stethoscope} title={doctorError ?? t("Ce praticien n'est plus réservable.")}>
+            {doctorError ? <Button label={t('Réessayer')} variant="outline" onPress={reloadDoctor} /> : null}
+          </EmptyState>
+        )}
+      </Screen>
     );
   }
 
+  const noSlots = (label: string) => (
+    <Panel className="flex-row items-center mb-4">
+      <IconTile icon={CalendarX} />
+      <Text className="flex-1 font-sans-bold text-ink ml-3">{label}</Text>
+    </Panel>
+  );
+  const retry = (label: string, onPress: () => void) => (
+    <Panel tint="warning" className="mb-4">
+      <Text className="font-sans-semibold text-sm text-center mb-3" style={{ color: '#8A3A0C' }}>{label}</Text>
+      <Button label={t('Réessayer')} variant="outline" small onPress={onPress} />
+    </Panel>
+  );
+
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={() => router.back()} className="p-1 mr-2">
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Profil du praticien')}</Text>
+    <Screen form header={<View className="flex-row"><BackButton /></View>}>
+      <View className="flex-row items-end mb-6">
+        <View className="flex-1 pr-3 pb-2">
+          <Eyebrow>{t(doctor.specialty)}</Eyebrow>
+          <BigTitle light={`Dr. ${doctor.firstName}`} bold={doctor.lastName} size={33} className="mt-3" />
+          <View className="flex-row items-center mt-2.5">
+            <MapPin color={colors.muted} size={17} />
+            <Text className="font-sans-medium text-muted ml-1.5" style={{ fontSize: 14.5 }}>{doctor.city}</Text>
+          </View>
+          <View className="mt-2.5">
+            <Rating value={doctor.rating} suffix={`· ${doctor.reviewsCount} ${t('avis')}`} />
+          </View>
+        </View>
+        <DoctorPortrait uri={doctor.avatarUrl} initials={doctor.initials} />
       </View>
 
-      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
-        <View className="items-center mb-6">
-          <Avatar initials={doctor.initials} size={80} uri={doctor.avatarUrl} />
-          <Text className="font-serif-bold text-2xl text-ink mt-3">
-            Dr. {doctor.firstName} {doctor.lastName}
-          </Text>
-          <Text className="font-sans text-sm text-muted mt-0.5">
-            {t(doctor.specialty)} · {doctor.city}
-          </Text>
-          <View className="mt-2">
-            <Stars rating={doctor.rating} />
-          </View>
-          <Text className="font-sans text-xs text-muted mt-1">{doctor.reviewsCount} {t('avis')}</Text>
-        </View>
+      <View className="flex-row mb-2" style={{ gap: 10 }}>
+        {[
+          { v: `${doctor.yearsOfExperience} ${t('ans')}`, l: t('Expérience') },
+          { v: `${doctor.patientsCount}`, l: t('Patients') },
+          ...(!hideCommercial && feeText ? [{ v: feeText, l: t('Tarif') }] : []),
+        ].map((s) => (
+          <Panel key={s.l} className="items-center" style={{ flex: 1, paddingHorizontal: 6 }}>
+            <Text className="font-sans-extrabold text-ink" style={{ fontSize: 16.5 }} numberOfLines={1} adjustsFontSizeToFit>{s.v}</Text>
+            <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 12.5 }}>{s.l}</Text>
+          </Panel>
+        ))}
+      </View>
 
-        <View className="flex-row justify-between mb-6">
-          {[
-            { v: `${doctor.yearsOfExperience} ${t('ans')}`, l: t('Expérience') },
-            { v: `${doctor.patientsCount}`, l: t('Patients') },
-            ...(!hideCommercial && feeText ? [{ v: feeText, l: t('Tarif') }] : []),
-          ].map((s) => (
-            <View key={s.l} className="flex-1 items-center bg-surface border border-line rounded-3xl py-4 mx-1">
-              <Text className="font-serif-bold text-xl text-ink">{s.v}</Text>
-              <Text className="font-sans text-xs text-muted mt-0.5">{s.l}</Text>
-            </View>
-          ))}
-        </View>
-
-        {hideCommercial ? (
-          <SignInForPricing signedIn={signedIn} />
-        ) : (
-          <>
-            <SectionTitle>{t('Choisir un créneau')}</SectionTitle>
-            {monthError ? (
-              <View className="bg-sand rounded-2xl px-4 py-4 items-center mb-4">
-                <Text className="font-sans-medium text-sm text-clay text-center mb-3">
-                  {t('Impossible de charger le calendrier.')} {monthError}
-                </Text>
-                <Button label={t('Réessayer')} variant="outline" onPress={reloadMonth} />
-              </View>
-            ) : !monthLoading && Object.keys(monthStatus ?? {}).length > 0 && Object.values(monthStatus ?? {}).every((s) => s === 'unavailable') ? (
-              <View className="bg-surface border border-line rounded-3xl p-6 items-center mb-4">
-                <View className="w-12 h-12 rounded-2xl bg-sand items-center justify-center mb-3">
-                  <CalendarX color={colors.clay} size={22} />
-                </View>
-                <Text className="font-sans-semibold text-ink text-center">{t('Aucune disponibilité ce mois-ci')}</Text>
-              </View>
-            ) : null}
+      {hideCommercial ? (
+        <SignInForPricing signedIn={signedIn} className="mt-3" />
+      ) : (
+        <>
+          <SectionHeader title={t('Choisir un créneau')} />
+          {monthError
+            ? retry(`${t('Impossible de charger le calendrier.')} ${monthError}`, reloadMonth)
+            : !monthLoading && Object.keys(monthStatus ?? {}).length > 0 && Object.values(monthStatus ?? {}).every((s) => s === 'unavailable')
+              ? noSlots(t('Aucune disponibilité ce mois-ci'))
+              : null}
+          <Panel>
             <MonthCalendar
               year={year}
               month={month}
@@ -378,114 +365,71 @@ export default function DoctorProfile() {
               maxDate={maxDate}
               loading={monthLoading}
             />
+          </Panel>
 
-            {selectedDate ? (
-              <View className="mt-4 mb-4">
-                <Text className="font-sans-bold text-ink mb-3">
-                  {new Date(selectedDate + 'T00:00:00').toLocaleDateString(appLocale(), {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
-                  })}
-                </Text>
-                {dayLoading ? (
-                  <Text className="font-sans text-muted">{t('Chargement des créneaux…')}</Text>
-                ) : dayError ? (
-                  <View className="bg-sand rounded-2xl px-4 py-4 items-center">
-                    <Text className="font-sans-medium text-sm text-clay text-center mb-3">
-                      {t('Impossible de charger les créneaux.')} {dayError}
-                    </Text>
-                    <Button label={t('Réessayer')} variant="outline" onPress={reloadDay} />
-                  </View>
-                ) : (daySlots ?? []).length === 0 ? (
-                  <View className="bg-surface border border-line rounded-3xl p-6 items-center">
-                    <View className="w-12 h-12 rounded-2xl bg-sand items-center justify-center mb-3">
-                      <CalendarX color={colors.clay} size={22} />
-                    </View>
-                    <Text className="font-sans-semibold text-ink text-center">{t('Aucun créneau ce jour-là')}</Text>
-                  </View>
-                ) : (
-                  <View className="flex-row flex-wrap">
-                    {(daySlots ?? []).map((s) => {
-                      const label = timeLabel(s.start);
-                      const on = time === label;
-                      return (
-                        <Pressable
-                          key={label}
-                          disabled={!s.available}
-                          onPress={() => setTime(label)}
-                          className={`w-[31%] mr-[2.33%] py-3 rounded-2xl items-center mb-2 ${
-                            !s.available ? 'bg-line' : on ? 'bg-primary' : 'bg-surface border border-line'
-                          }`}
-                        >
-                          <Text
-                            className={`font-sans-bold ${
-                              !s.available ? 'text-muted' : on ? 'text-white' : 'text-ink'
-                            }`}
-                          >
-                            {label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            ) : null}
-
-            <SectionTitle>{t('Type de consultation')}</SectionTitle>
-            <View className="flex-row justify-between mb-6">
-              {types.map((ty) => {
-                const on = type === ty.key;
-                return (
-                  <Pressable
-                    key={ty.key}
-                    onPress={() => setType(ty.key)}
-                    className={`flex-1 items-center py-4 rounded-3xl mx-1 ${on ? 'bg-primary' : 'bg-surface border border-line'}`}
-                  >
-                    <ty.icon color={on ? colors.white : colors.primary} size={22} />
-                    <Text className={`text-sm mt-1 font-sans-semibold ${on ? 'text-white' : 'text-ink'}`}>{t(ty.label)}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {signedIn ? (
-              <>
-                <SectionTitle>{t('Pour qui ?')}</SectionTitle>
-                <BookingForSelector
-                  providerAcceptsChildren={doctor.acceptsChildren === true}
-                  bookingFor={bookingFor}
-                  onChangeBookingFor={setBookingFor}
-                  children={childList}
-                  selectedChildId={childId}
-                  onSelectChild={setChildId}
-                  measurements={knownMeasurements}
-                  weight={weight}
-                  height={height}
-                  onChangeWeight={setWeight}
-                  onChangeHeight={setHeight}
+          {selectedDate ? (
+            <View className="mt-5">
+              <Text className="font-sans-extrabold text-ink mb-3" style={{ fontSize: 16, textTransform: 'capitalize' }}>
+                {new Date(selectedDate + 'T00:00:00').toLocaleDateString(appLocale(), {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                })}
+              </Text>
+              {dayLoading ? (
+                <Text className="font-sans text-muted">{t('Chargement des créneaux…')}</Text>
+              ) : dayError ? (
+                retry(`${t('Impossible de charger les créneaux.')} ${dayError}`, reloadDay)
+              ) : (daySlots ?? []).length === 0 ? (
+                noSlots(t('Aucun créneau ce jour-là'))
+              ) : (
+                <SlotGrid
+                  slots={(daySlots ?? []).map((s) => ({ key: timeLabel(s.start), label: timeLabel(s.start), state: !s.available ? 'off' : time === timeLabel(s.start) ? 'on' : 'free' }))}
+                  onPress={setTime}
                 />
-              </>
-            ) : null}
+              )}
+            </View>
+          ) : null}
 
-            <Button
-              label={
-                activeSlot && selectedDate
-                  ? t('Réserver {date} à {time} — {price}', {
-                      date: new Date(selectedDate + 'T00:00:00').toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric' }),
-                      time: timeLabel(activeSlot.start),
-                      price: feeText ?? '',
-                    })
-                  : t('Réserver — {price}', { price: feeText ?? '' })
-              }
-              disabled={!activeSlot || booking}
-              loading={booking}
-              onPress={onBook}
-            />
-          </>
-        )}
-      </KeyboardForm>
+          <SectionHeader title={t('Type de consultation')} />
+          <QuickActions items={types.map((ty) => ({ key: ty.key, icon: ty.icon, label: t(ty.label), active: type === ty.key, onPress: () => setType(ty.key) }))} />
+
+          {signedIn ? (
+            <>
+              <SectionHeader title={t('Pour qui ?')} />
+              <BookingForSelector
+                providerAcceptsChildren={doctor.acceptsChildren === true}
+                bookingFor={bookingFor}
+                onChangeBookingFor={setBookingFor}
+                children={childList}
+                selectedChildId={childId}
+                onSelectChild={setChildId}
+                measurements={knownMeasurements}
+                weight={weight}
+                height={height}
+                onChangeWeight={setWeight}
+                onChangeHeight={setHeight}
+              />
+            </>
+          ) : null}
+
+          <Button
+            label={
+              activeSlot && selectedDate
+                ? t('Réserver {date} à {time} — {price}', {
+                    date: new Date(selectedDate + 'T00:00:00').toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric' }),
+                    time: timeLabel(activeSlot.start),
+                    price: feeText ?? '',
+                  })
+                : t('Réserver — {price}', { price: feeText ?? '' })
+            }
+            arrow
+            disabled={!activeSlot || booking}
+            loading={booking}
+            onPress={onBook}
+          />
+        </>
+      )}
 
       <MobileMoneyModal
         visible={mmConsultationId !== null}
@@ -543,6 +487,22 @@ export default function DoctorProfile() {
           });
         }}
       />
-    </SafeAreaView>
+    </Screen>
+  );
+}
+
+/** Portrait en grand ; sans photo (ou si elle ne charge pas), les initiales dans le même cadre. */
+function DoctorPortrait({ uri, initials }: { uri?: string | null; initials: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [uri]);
+  const frame = { width: 148, height: 184, borderRadius: 40 } as const;
+  return (
+    <View style={[frame, { backgroundColor: colors.primaryLight, borderWidth: 5, borderColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, shadows.float]}>
+      {uri && !failed ? (
+        <Image source={{ uri }} onError={() => setFailed(true)} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors />
+      ) : (
+        <Text className="font-sans-extrabold text-primary" style={{ fontSize: 50 }}>{initials}</Text>
+      )}
+    </View>
   );
 }

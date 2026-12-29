@@ -956,6 +956,7 @@ export const sw: Record<string, string> = {
   "{count} sur 3 reçu": "{count} kati ya 3 zimepokelewa",
   "Impossible de charger tes documents. Réessaie.": "Imeshindwa kupakia nyaraka zako. Jaribu tena.",
   "Choisir un fichier": "Chagua faili",
+  "Voir tout": "Tazama zote",
   "Voir le document envoyé": "Tazama nyaraka iliyotumwa",
   "PDF, JPEG ou PNG, 5 Mo maximum. Les photos ne sont pas enregistrées dans ta galerie.": "PDF, JPEG au PNG, MB 5 kwa kiwango cha juu. Picha hazihifadhiwi kwenye ghala yako.",
   "Recevoir la liste sur WhatsApp": "Pokea orodha kwenye WhatsApp",

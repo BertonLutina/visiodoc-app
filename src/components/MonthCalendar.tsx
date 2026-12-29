@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
+import { useTone } from '@/components/layout';
 import { useT } from '@/i18n';
 import { DAY_LABELS } from '@/utils/availability';
 import type { DayStatus } from '@/services/availabilityEngine';
@@ -56,6 +57,7 @@ export function MonthCalendar({
   configuredDates?: Set<string>;
 }) {
   const t = useT();
+  const tone = useTone();
   const cells = useMemo(() => {
     const first = new Date(year, month - 1, 1);
     const startOffset = (first.getDay() + 6) % 7; // 0 = Lundi
@@ -123,36 +125,38 @@ export function MonthCalendar({
           const isConfigured = !isSelected && !!configuredDates?.has(key);
 
           const bg = isSelected
-            ? colors.primary
+            ? tone.main
             : status === 'full'
               ? colors.sand
               : isConfigured
                 ? colors.lavender
-                : 'transparent';
+                : status === 'available' && !disabled
+                  ? tone.soft
+                  : 'transparent';
           const textColor = isSelected
             ? colors.white
             : disabled
-              ? colors.line
+              ? '#A9B4AF'
               : status === 'available'
-                ? colors.ink
+                ? tone.dark
                 : colors.muted;
 
           return (
-            <View key={key} style={{ width: `${100 / 7}%` }} className="items-center py-1.5">
+            <View key={key} style={{ width: `${100 / 7}%` }} className="items-center py-0.5">
               <Pressable
                 onPress={() => !disabled && onSelectDate(key)}
                 disabled={disabled}
                 style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
                   backgroundColor: bg,
                   borderWidth: isToday && !isSelected ? 1 : 0,
-                  borderColor: colors.primary,
+                  borderColor: tone.main,
                 }}
                 className="items-center justify-center"
               >
-                <Text style={{ color: textColor }} className="font-sans-semibold text-sm">
+                <Text style={{ color: textColor }} className="font-sans-bold text-sm">
                   {date.getDate()}
                 </Text>
               </Pressable>

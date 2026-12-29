@@ -1,7 +1,6 @@
 import React from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   User as UserIcon,
   FileText,
@@ -10,10 +9,10 @@ import {
   Bell,
   HelpCircle,
   LogOut,
-  ChevronRight,
 } from 'lucide-react-native';
 import { AvatarPicker } from '@/components/AvatarPicker';
-import { colors } from '@/theme/colors';
+import { Button } from '@/components/ui';
+import { BigTitle, ListGroup, ListRow, QuickActions, Screen } from '@/components/layout';
 import { getCountry } from '@/config/countries';
 import { useAuth } from '@/contexts/AuthContext';
 import { BiometricToggleRow } from '@/components/BiometricToggleRow';
@@ -37,10 +36,12 @@ export default function PatientProfile() {
   const country = getCountry(user?.countryCode ?? 'CD');
   const fullName = user ? `${user.firstName} ${user.lastName}`.trim() : t('Mon compte');
 
-  const actions: Row[] = [
+  const shortcuts: Row[] = [
     { icon: UserIcon, label: 'Modifier le profil', onPress: () => router.push('/profile-edit') },
     { icon: Baby, label: 'Mes enfants', onPress: () => router.push('/children') },
     { icon: FileText, label: 'Dossier médical', onPress: () => router.push('/records') },
+  ];
+  const actions: Row[] = [
     { icon: Wallet, label: 'Portefeuille', onPress: () => router.push('/(patient)/wallet') },
     { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications') },
     {
@@ -56,53 +57,32 @@ export default function PatientProfile() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }}>
-        <View className="items-center mb-7">
-          <AvatarPicker initials={initialsOf(user?.firstName, user?.lastName)} size={76} />
-          <Text className="font-serif-bold text-2xl text-ink mt-3">{fullName}</Text>
-          <Text className="font-sans text-sm text-muted mt-0.5">
+    <Screen tabs>
+      <View className="flex-row items-center mt-2 mb-6">
+        <AvatarPicker initials={initialsOf(user?.firstName, user?.lastName)} size={88} />
+        <View className="flex-1 ml-4">
+          <BigTitle text={fullName} size={28} className="" />
+          <Text className="font-sans text-muted mt-1" style={{ fontSize: 14 }}>
             {t('Patient')} · {country.capital}, {country.name}
           </Text>
-          {user?.email ? (
-            <Text className="font-sans text-xs text-muted mt-0.5">{user.email}</Text>
-          ) : null}
+          {user?.email ? <Text className="font-sans text-xs text-muted mt-0.5">{user.email}</Text> : null}
         </View>
+      </View>
 
-        <PhoneInvite />
+      <PhoneInvite />
 
-        {/* Actions */}
-        <View className="bg-surface rounded-3xl border border-line overflow-hidden mb-4">
-          {actions.map((r, i) => (
-            <Pressable
-              key={r.label}
-              onPress={r.onPress}
-              className={`flex-row items-center px-4 py-4 ${i < actions.length - 1 ? 'border-b border-line' : ''}`}
-            >
-              <View className="w-10 h-10 rounded-2xl bg-primary-50 items-center justify-center mr-3">
-                <r.icon color={colors.primary} size={18} />
-              </View>
-              <Text className="flex-1 text-ink font-sans-semibold">{t(r.label)}</Text>
-              <ChevronRight color={colors.muted} size={18} />
-            </Pressable>
-          ))}
-        </View>
+      <QuickActions className="mb-4" items={shortcuts.map((r) => ({ key: r.label, icon: r.icon, label: t(r.label), onPress: r.onPress }))} />
+      <ListGroup>
+        {actions.map((r) => (
+          <ListRow key={r.label} icon={r.icon} title={t(r.label)} onPress={r.onPress} />
+        ))}
+      </ListGroup>
 
-        <PreferencesSection />
+      <PreferencesSection />
+      <BiometricToggleRow />
+      <LegalAccountSection />
 
-        <BiometricToggleRow />
-
-        <LegalAccountSection />
-
-        <Pressable
-          onPress={onLogout}
-          className="flex-row items-center justify-center mt-5 py-4 rounded-2xl border border-line bg-surface"
-        >
-          <LogOut color={colors.danger} size={18} />
-          <Text className="text-danger font-sans-bold ml-2">{t('Se déconnecter')}</Text>
-        </Pressable>
-      </ScrollView>
-
-    </SafeAreaView>
+      <Button label={t('Se déconnecter')} variant="danger" icon={LogOut} className="mt-6" onPress={onLogout} />
+    </Screen>
   );
 }

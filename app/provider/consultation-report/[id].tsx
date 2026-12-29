@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
-import { FormTextInput, KeyboardForm } from '@/components/KeyboardForm';
-import { Button, Card } from '@/components/ui';
+import { CheckCircle2, FileText, Mic, Pill } from 'lucide-react-native';
+import { Avatar, Badge, Button, ErrorNote, Field } from '@/components/ui';
+import { EmptyState, ListRow, Panel, Screen, TopBar } from '@/components/layout';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/i18n';
@@ -129,24 +128,18 @@ export default function ConsultationReportScreen() {
     else router.replace('/');
   };
 
-  const inputClass = 'border border-line rounded-2xl bg-surface px-4 py-3 font-sans text-ink text-base';
-
   const renderField = (label: string, field: keyof ReportFields) => (
-    <View className="mb-4">
-      <Text className="font-sans-bold text-ink mb-1.5">{label}</Text>
-      <FormTextInput
-        value={fields[field]}
-        onChangeText={(v) => setFields((p) => ({ ...p, [field]: v }))}
-        multiline
-        textAlignVertical="top"
-        editable={busy === null && editable}
-        className={inputClass}
-        style={{ minHeight: field === 'notes' ? 140 : 100 }}
-        placeholderTextColor={colors.muted}
-        accessibilityLabel={label}
-        autoCorrect
-      />
-    </View>
+    <Field
+      label={label}
+      value={fields[field]}
+      onChangeText={(v) => setFields((p) => ({ ...p, [field]: v }))}
+      multiline
+      textAlignVertical="top"
+      editable={busy === null && editable}
+      style={{ minHeight: field === 'notes' ? 140 : 100 }}
+      accessibilityLabel={label}
+      autoCorrect
+    />
   );
 
   const childLine = (() => {
@@ -156,90 +149,88 @@ export default function ConsultationReportScreen() {
     return `${fullName(report.child)} (${age})`;
   })();
 
-  return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
-      <View className="flex-row items-center px-5 pt-2 pb-2">
-        <Pressable onPress={goBack} className="p-1 mr-2" accessibilityRole="button" accessibilityLabel={t('Retour')}>
-          <ChevronLeft color={colors.ink} size={26} />
-        </Pressable>
-        <Text className="font-sans-bold text-lg text-ink">{t('Rapport de consultation')}</Text>
-      </View>
-
-      {loading ? (
-        <View className="flex-1 items-center justify-center">
+  const header = <TopBar title={t('Rapport de consultation')} onBack={goBack} />;
+  if (loading || loadError || !report) {
+    return (
+      <Screen tone="provider" header={header} contentStyle={{ justifyContent: 'center' }}>
+        {loading ? (
           <ActivityIndicator color={colors.accent} />
+        ) : (
+          <EmptyState icon={FileText} title={loadError ?? t('Consultation introuvable ou accès refusé.')}>
+            <Button label={t('Réessayer')} onPress={load} />
+          </EmptyState>
+        )}
+      </Screen>
+    );
+  }
+
+  const person = report.isChild && report.child ? report.child : report.patient;
+  return (
+    <Screen form tone="provider" header={header}>
+      <Panel className="mb-5 flex-row items-center">
+        <Avatar initials={`${person.firstName.charAt(0)}${person.lastName.charAt(0)}`.toUpperCase() || '?'} size={56} />
+        <View className="flex-1 mx-3">
+          <Text className="font-sans-extrabold text-ink" style={{ fontSize: 17 }}>{report.isChild ? childLine : fullName(report.patient)}</Text>
+          <Text className="font-sans text-muted mt-0.5" style={{ fontSize: 13.5 }}>
+            {report.isChild
+              ? t('Représentant : {name}', { name: fullName(report.patient) })
+              : `${t('Patient')}${report.patient.age != null ? ` · ${report.patient.age} ${t('ans')}` : ''}`}
+          </Text>
         </View>
-      ) : loadError || !report ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Text className="font-sans text-ink text-center">{loadError ?? t('Consultation introuvable ou accès refusé.')}</Text>
-          <Pressable onPress={load} className="mt-4 rounded-full bg-primary px-6 py-3" accessibilityRole="button">
-            <Text className="text-white font-sans-bold">{t('Réessayer')}</Text>
-          </Pressable>
+        {report.status === 'completed' ? <Badge label={t('Terminée')} /> : report.status === 'in_progress' ? <Badge label={t('En cours')} tone="amber" /> : null}
+      </Panel>
+
+      {renderField(t('Notes'), 'notes')}
+      {renderField(t('Diagnostic'), 'diagnosis')}
+      {renderField(t('Prescription (texte libre)'), 'prescription')}
+
+      {editable ? (
+        <View className="flex-row items-center mb-4 ml-1">
+          <Mic color={colors.accent} size={17} />
+          <Text className="flex-1 font-sans-medium text-muted ml-2" style={{ fontSize: 13.5 }}>{t('Astuce : utilise le micro du clavier pour dicter')}</Text>
         </View>
       ) : (
-        <KeyboardForm contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
-            <Card className="mb-4">
-              <Text className="font-sans text-xs text-muted">{t('Patient')}</Text>
-              {report.isChild ? (
-                <>
-                  <Text className="font-sans-bold text-ink mt-0.5">{childLine}</Text>
-                  <Text className="font-sans text-xs text-muted mt-1">
-                    {t('Représentant : {name}', { name: fullName(report.patient) })}
-                  </Text>
-                </>
-              ) : (
-                <Text className="font-sans-bold text-ink mt-0.5">
-                  {fullName(report.patient)}
-                  {report.patient.age != null ? ` · ${report.patient.age} ${t('ans')}` : ''}
-                </Text>
-              )}
-            </Card>
-
-            {renderField(t('Notes'), 'notes')}
-            {renderField(t('Diagnostic'), 'diagnosis')}
-            {renderField(t('Prescription (texte libre)'), 'prescription')}
-
-            {editable ? <Text className="font-sans text-xs text-muted mb-4">{t('Astuce : utilise le micro du clavier pour dicter')}</Text> : null}
-
-            {!editable ? (
-              <Text className="font-sans text-ink mb-3">
-                {t("Le rapport n'est disponible que si le patient s'est connecté (consultation en cours ou terminée).")}
-              </Text>
-            ) : null}
-
-            {message ? (
-              <Text className={`font-sans mb-3 ${message.tone === 'error' ? 'text-red-600' : 'text-ink'}`} accessibilityLiveRegion="polite">
-                {message.text}
-              </Text>
-            ) : null}
-
-            {editable ? (
-              <Button
-                label={t('Ordonnance numérique')}
-                variant="outline"
-                onPress={() => router.push({ pathname: '/provider/prescription/[id]', params: { id: consultationId } })}
-                disabled={busy !== null}
-                className="mb-3"
-              />
-            ) : null}
-
-            {!editable ? null : conflict ? (
-              <Button label={t('Recharger')} variant="outline" onPress={load} className="mb-3" />
-            ) : (
-              <Button label={t('Enregistrer')} variant="accent" onPress={onSave} loading={busy === 'save'} disabled={busy !== null || !dirty} className="mb-3" />
-            )}
-
-            {report.status === 'in_progress' ? (
-              <Button
-                label={t('Terminer la consultation')}
-                variant="outline"
-                onPress={onEnd}
-                loading={busy === 'end'}
-                disabled={busy !== null || conflict}
-              />
-            ) : null}
-        </KeyboardForm>
+        <Panel tint="warning" className="mb-4">
+          <Text className="font-sans-semibold text-sm leading-5" style={{ color: '#8A3A0C' }}>
+            {t("Le rapport n'est disponible que si le patient s'est connecté (consultation en cours ou terminée).")}
+          </Text>
+        </Panel>
       )}
-    </SafeAreaView>
+
+      {editable ? (
+        <Panel className="mb-4" style={{ paddingVertical: 4 }}>
+          <ListRow
+            icon={Pill}
+            title={t('Ordonnance numérique')}
+            disabled={busy !== null}
+            onPress={() => router.push({ pathname: '/provider/prescription/[id]', params: { id: consultationId } })}
+          />
+        </Panel>
+      ) : null}
+
+      {message?.tone === 'error' ? <ErrorNote>{message.text}</ErrorNote> : null}
+      {message?.tone === 'ok' ? (
+        <View className="flex-row items-center justify-center mb-3" accessibilityLiveRegion="polite">
+          <CheckCircle2 color={colors.primary} size={19} />
+          <Text className="font-sans-bold text-primary ml-2">{message.text}</Text>
+        </View>
+      ) : null}
+
+      {!editable ? null : conflict ? (
+        <Button label={t('Recharger')} variant="outline" onPress={load} className="mb-3" />
+      ) : (
+        <Button
+          label={t('Enregistrer')}
+          variant={report.status === 'in_progress' ? 'outline' : 'primary'}
+          onPress={onSave}
+          loading={busy === 'save'}
+          disabled={busy !== null || !dirty}
+          className="mb-3"
+        />
+      )}
+      {report.status === 'in_progress' ? (
+        <Button label={t('Terminer la consultation')} arrow onPress={onEnd} loading={busy === 'end'} disabled={busy !== null || conflict} />
+      ) : null}
+    </Screen>
   );
 }
