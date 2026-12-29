@@ -84,6 +84,8 @@ const DYNAMIC_KEYS = [
   'Gestion des disponibilités', 'Accès sécurisé à la plateforme', 'Mêmes fonctionnalités',
   'Allergie', 'Traitement en cours', 'Ordonnance', 'Pathologie', 'Vaccination', 'Résultat labo',
   'Document', 'Note', 'Compte-rendu',
+  // Noms complets de pays (COUNTRIES[code].nameLong), traduits dynamiquement par countryFullName.
+  'République démocratique du Congo', 'République du Niger',
   ...LEGAL_DOCUMENTS.map((d) => d.titre),
 ];
 

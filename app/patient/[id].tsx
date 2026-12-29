@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { getPatient, getPatientConsultationHistory } from '@/services/providerAp
 import { calculateChildAge, checkChildRecordAccess, getChild } from '@/services/childrenApi';
 import { genderLabel } from '@/services/registration';
 import { getMedicalRecords } from '@/services/patientApi';
+import { accessLogKey, logMedicalRecordAccess } from '@/services/medicalRecordAccessLog';
 import { currentProvider } from '@/data/mockProvider';
 import { useAuth } from '@/contexts/AuthContext';
 import { RECORD_KIND_META, RECORD_KINDS } from '@/services/medicalRecordTaxonomy';
@@ -67,6 +68,17 @@ export default function PatientProfile() {
     () => (accessRevoked ? Promise.resolve([]) : getMedicalRecords(id, { childId })),
     [id, childId, lang, accessRevoked],
   );
+  // Journal d'accès : un seul appel serveur par ouverture du dossier, avec tous les dossiers affichés (non bloquant).
+  const loggedOpening = useRef<string | null>(null);
+  useEffect(() => {
+    if (!records || accessRevoked) return;
+    const opening = { patientId: id, childId: childId ?? null, medicalRecordIds: records.map((r) => r.id) };
+    const key = accessLogKey(opening);
+    if (loggedOpening.current === key) return;
+    loggedOpening.current = key;
+    void logMedicalRecordAccess(opening);
+  }, [records, id, childId, accessRevoked]);
+
   const { data: consultations, error: consultationsError } = useAsync(
     () => getPatientConsultationHistory(doctorId, id, { childId }),
     [doctorId, id, childId, lang],

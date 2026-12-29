@@ -12,7 +12,7 @@ export const currentPatient: User = {
   firstName: 'Marie',
   lastName: 'Konaté',
   role: 'patient',
-  phone: '+243 81 000 0000',
+  phone: '+243 81 234 5678',
   countryCode: 'CD',
 };
 

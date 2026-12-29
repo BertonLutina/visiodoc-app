@@ -1,8 +1,9 @@
 import { currentLangCode, translate } from '@/i18n/core';
-import { COUNTRIES, countryUsesPostnom } from '@/config/countries';
+import { countryUsesPostnom } from '@/config/countries';
+import { resolveCountryId } from '@/services/activeCountries';
 import { identityNamesIssue } from '@/utils/identityNames';
 import { getAfricanCountry } from '@/config/africanCountries';
-import { toE164 } from '@/utils/phone';
+import { INVALID_PHONE_MESSAGE, isValidE164, mapInvalidPhoneError, toE164 } from '@/utils/phone';
 import { supabase } from '@/lib/supabase';
 import { specKey } from '@/services/specializationCatalog';
 import {
@@ -75,6 +76,7 @@ export function buildRegisterPrestaBody(input: RegisterPrestaInput): RegisterPre
     throw new Error(translate('Choisis ton genre : Masculin ou Féminin.'));
   }
   const phone = toE164(input.phone, dialCodeFor(input.countryCode));
+  if (phone && !isValidE164(phone)) throw new Error(translate(INVALID_PHONE_MESSAGE));
   return {
     email: input.email.trim().toLowerCase(),
     password: input.password,
@@ -212,6 +214,10 @@ async function toRegisterError(error: any): Promise<RegisterPatientError> {
   const kind = kindForStatus(status);
   const retryAfter = kind === 'rate_limited' ? parseRetryAfter(response?.headers?.get?.('Retry-After')) : undefined;
   if (status === 400) {
+    // Numéro refusé par le serveur : message clair, jamais l'erreur générique.
+    if (body?.code === 'INVALID_PHONE_FORMAT') {
+      return new RegisterPatientError(kind, mapInvalidPhoneError({ code: 'INVALID_PHONE_FORMAT' }) as Error);
+    }
     // 400 « Required » : un champ obligatoire manque (le serveur ne dit pas lequel). Refus d'âge = texte du serveur.
     if (body?.error === 'Required') {
       return new RegisterPatientError(
@@ -288,7 +294,7 @@ export interface RegisterPatientAccountInput {
  * - `city` obligatoire (refus avant l'appel si vide) ; `commune` facultative, omise si vide.
  * - noms : `identityNamesIssue` (post-nom pour CD) ; `firstName` peut être vide si `postNom` est rempli ; `postNom`
  *   est rogné et omis s'il est vide.
- * - `countryId` : UUID du pays choisi si l'app le connaît (`COUNTRIES[code].id`), sinon omis
+ * - `countryId` : UUID du pays choisi, lu en base par son code (`resolveCountryId`, jamais la config), sinon omis
  *   (le serveur choisit la RDC). Jamais de repli silencieux ni de premier pays d'une liste.
  */
 export async function registerPatientAccount(
@@ -311,8 +317,9 @@ export async function registerPatientAccount(
   if (!supabase) throw new Error(translate('Backend non configuré.'));
 
   const phone = toE164(input.phone, dialCodeFor(input.countryCode));
+  if (phone && !isValidE164(phone)) throw new Error(translate(INVALID_PHONE_MESSAGE));
   // Téléphone facultatif : vide => clé omise du corps (jamais de chaîne vide).
-  const countryId = input.countryCode ? COUNTRIES[input.countryCode]?.id : undefined;
+  const countryId = await resolveCountryId(input.countryCode);
   const language = serverLanguage();
   const postNom = input.postNom?.trim();
   const body = {
@@ -413,6 +420,8 @@ export type LoginCredentialsErrorKind =
   | 'password_mismatch'
   | 'validation'
   | 'conflict'
+  | 'phone_already_used'
+  | 'invalid_phone'
   | 'already_has_login_email'
   | 'rate_limited'
   | 'email_failed'
@@ -447,12 +456,16 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Statut HTTP + `code` du backend → type d'erreur. */
 const credentialsKind = (status: number | undefined, code: string | undefined): LoginCredentialsErrorKind => {
   if (status === 401) return 'session_expired';
-  if (status === 409) return code === 'ALREADY_HAS_LOGIN_EMAIL' ? 'already_has_login_email' : 'conflict';
+  if (status === 409) {
+    if (code === 'PHONE_ALREADY_USED') return 'phone_already_used';
+    return code === 'ALREADY_HAS_LOGIN_EMAIL' ? 'already_has_login_email' : 'conflict';
+  }
   if (status === 429) return 'rate_limited';
   if (status === 502) return 'email_failed';
   if (status === 400) {
     if (code === 'WEAK_PASSWORD') return 'weak_password';
     if (code === 'INVALID_EMAIL') return 'invalid_email';
+    if (code === 'INVALID_PHONE_FORMAT') return 'invalid_phone';
     if (code === 'PASSWORD_MISMATCH') return 'password_mismatch';
     return 'validation';
   }
@@ -467,6 +480,10 @@ export function loginCredentialsErrorMessage(error: any): string {
       return translate('Ta session a expiré, reconnecte-toi.');
     case 'conflict':
       return translate('Un compte existe déjà avec cet email.');
+    case 'phone_already_used':
+      return translate('Ce numéro est déjà utilisé par un autre compte. Connecte-toi avec ce numéro ou contacte le support.');
+    case 'invalid_phone':
+      return translate(INVALID_PHONE_MESSAGE);
     case 'already_has_login_email':
       return translate('Un e-mail de connexion est déjà associé à ce compte.');
     case 'rate_limited':
@@ -506,6 +523,7 @@ export async function setLoginCredentials(
   email: string,
   newPassword: string,
   confirmPassword: string,
+  role: 'patient' | 'provider' = 'patient',
 ): Promise<{ success: true; pending: boolean; email: string }> {
   const cleanEmail = email.trim().toLowerCase();
   if (!EMAIL_FORMAT.test(cleanEmail)) {
@@ -521,7 +539,7 @@ export async function setLoginCredentials(
   if (!supabase) throw new Error(translate('Backend non configuré.'));
 
   const { data, error } = await supabase.functions.invoke('set-login-credentials', {
-    body: { email: cleanEmail, newPassword, confirmPassword },
+    body: { email: cleanEmail, newPassword, confirmPassword, role },
   });
   if (error) {
     const { status, body } = await readHttpError(error);
@@ -560,9 +578,10 @@ export async function submitLoginCredentials(
   email: string,
   newPassword: string,
   confirmPassword: string,
+  role: 'patient' | 'provider' = 'patient',
 ): Promise<LoginCredentialsOutcome> {
   try {
-    const result = await setLoginCredentials(email, newPassword, confirmPassword);
+    const result = await setLoginCredentials(email, newPassword, confirmPassword, role);
     await markCredentialsSubmitted(userId);
     await clearCredentialsPending(userId);
     return { status: 'pending_confirmation', email: result.email };

@@ -9,6 +9,7 @@ import {
   mapDuplicateContactError,
   providerRefusalError,
   providerRefusalMessage,
+  roleMismatchError,
   roleNotAllowedError,
   roleNotAllowedMessage,
 } from '@/utils/authError';
@@ -32,11 +33,14 @@ import { getServiceTypeCatalog } from '@/services/specializationCatalog';
 import { mapCountryNotOpenError } from '@/services/registration';
 import { legalServerErrorMessage } from '@/services/legal';
 import { completePhoneIdentity, type PhoneIdentityInput } from '@/services/patientIdentity';
+import { completeProviderPhoneProfile, type ProviderPhoneIdentityInput } from '@/services/providerPhoneSignup';
 import { isSessionExpiry, onSessionExpired, reportSessionExpiry, triggerSessionExpired } from '@/services/sessionExpiry';
 import { sessionClock } from '@/services/sessionLimits';
 import { sendProviderDocsOnce } from '@/services/providerDocsWhatsapp';
 import { createSessionExpiryTracker } from '@/services/sessionExpiryTracker';
-import { COUNTRIES } from '@/config/countries';
+import { resolveCountryId } from '@/services/activeCountries';
+import { buildProfilePatch } from '@/services/profilePatch';
+import { mapInvalidPhoneError, phoneIssue } from '@/utils/phone';
 import { currentPatient } from '@/data/mock';
 import { currentProvider } from '@/data/mockProvider';
 import * as biometrics from '@/services/biometrics';
@@ -50,11 +54,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 export type OAuthProvider = 'google' | 'azure';
 
-// La table Supabase `countries` ne contient pour l'instant que CD et NE.
-// On résout l'UUID country_id depuis la config ; repli sur la RDC (marché de lancement).
-const CD_COUNTRY_ID = COUNTRIES.CD.id;
-const countryIdForCode = (code?: string): string | undefined =>
-  (code && COUNTRIES[code]?.id) || CD_COUNTRY_ID;
+// L'UUID `country_id` est lu en base par code pays (`resolveCountryId`) : les UUID de la config étaient ceux de Pro.
 
 /**
  * Auth unifiée patient + médecin.
@@ -122,12 +122,13 @@ interface AuthContextType {
    * Valide le code. Un compte téléphone sans e-mail n'est PAS ouvert : `needsLoginCredentials` vaut
    * vrai et l'écran doit appeler `saveLoginCredentials` (étape obligatoire) ou `cancelLoginCredentials`.
    */
-  verifyPhoneOtp: (phone: string, token: string) => Promise<PhoneOtpResult>;
+  verifyPhoneOtp: (phone: string, token: string, expectedRole: MobileRole) => Promise<PhoneOtpResult>;
   /** `set-login-credentials` après l'OTP, puis ouverture de la session (gardes de rôle et de statut incluses). */
   saveLoginCredentials: (
     email: string,
     newPassword: string,
     confirmPassword: string,
+    role: 'patient' | 'provider',
   ) => Promise<{ user: User; outcome: LoginCredentialsOutcome }>;
   /** Abandon de l'étape e-mail + mot de passe : la session créée par l'OTP est fermée. */
   cancelLoginCredentials: () => void;
@@ -136,13 +137,16 @@ interface AuthContextType {
    * `userId` = compte issu du code (la session existe déjà, même si l'app n'est pas encore ouverte).
    */
   completePatientIdentity: (userId: string, input: PhoneIdentityInput) => Promise<void>;
+  /** Praticien inscrit par téléphone : crée son compte via la fonction serveur `provision-user` (B1). */
+  completeProviderIdentity: (userId: string, input: ProviderPhoneIdentityInput) => Promise<{ specialtyWarning: boolean }>;
   /** Connexion sociale (Google, Microsoft/Outlook…). Renvoie l'utilisateur connecté. */
-  signInWithProvider: (provider: OAuthProvider) => Promise<User | null>;
+  signInWithProvider: (provider: OAuthProvider, expectedRole: MobileRole) => Promise<User | null>;
   /** Envoie un email de réinitialisation de mot de passe. */
   sendPasswordReset: (email: string) => Promise<void>;
   /** Inscription patient : `requiresEmailConfirmation` vrai = e-mail à confirmer, pas de session ouverte. */
   registerPatient: (input: RegisterPatientInput) => Promise<{ requiresEmailConfirmation: boolean }>;
-  registerProvider: (input: RegisterProviderInput) => Promise<void>;
+  /** `specialtyWarning` vrai : la spécialité saisie doit être validée par un administrateur (réponse de `register-presta`). */
+  registerProvider: (input: RegisterProviderInput) => Promise<{ specialtyWarning: boolean }>;
   /** Ne modifie jamais les colonnes `avatar_*` : la photo passe par `finalize-avatar` (voir `src/services/avatar.ts`). */
   updateProfile: (
     partial: Partial<Pick<User, 'firstName' | 'lastName' | 'phone' | 'countryCode' | 'preferredLanguage'>>,
@@ -426,10 +430,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void sessionClock.start();
     setUser(profile);
     setJustSignedIn(true);
-    logAuthEvent('auth:login', { id: profile.id, role: profile.role, countryId: countryIdForCode(profile.countryCode) }, method);
+    logAuthEvent('auth:login', { id: profile.id, role: profile.role, countryCode: profile.countryCode }, method);
   };
 
-  const signIn = async (email: string, password: string, mockUser: User): Promise<User> => {
+  const signIn = async (email: string, password: string, mockUser: User, expectedRole: MobileRole): Promise<User> => {
     setLoading(true);
     try {
       if (supabaseConfigured && supabase) {
@@ -452,6 +456,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           throw new Error(translate('Profil introuvable pour ce compte. Contacte le support.'));
         }
         const profile = result.user;
+        // Même règle que le web : le rôle du COMPTE doit être celui de la porte utilisée, sinon refus et déconnexion.
+        assertExpectedRole(profile, expectedRole);
         await guardProvider(profile);
         signedIn(profile, 'password');
         return profile;
@@ -464,8 +470,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const loginPatient = (email: string, password: string) => signIn(email, password, currentPatient);
-  const loginProvider = (email: string, password: string) => signIn(email, password, providerMockUser);
+  const loginPatient = (email: string, password: string) => signIn(email, password, currentPatient, 'patient');
+  const loginProvider = (email: string, password: string) => signIn(email, password, providerMockUser, 'provider');
+
+  // Le rôle lu dans `users` (jamais dans le jeton) doit être celui de la porte : sinon déconnexion immédiate.
+  const assertExpectedRole = (profile: User, expectedRole: MobileRole) => {
+    if (profile.role !== expectedRole) {
+      dropForbiddenSession();
+      throw roleMismatchError(expectedRole);
+    }
+  };
 
   // Garde prestataire (`providerGate`) : `full` et `subscribe` restent connectés (le second est
   // routé vers l'abonnement) ; en attente, rejeté, incomplet ou suspendu → session fermée + refus
@@ -493,7 +507,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
 
   // Profil du compte qui vient de s'authentifier par code, après les gardes de rôle et de statut.
-  const resolveOtpProfile = async (authUser: any, fallbackEmail?: string): Promise<User> => {
+  const resolveOtpProfile = async (authUser: any, expectedRole: MobileRole, fallbackEmail?: string): Promise<User> => {
     const result = authUser?.id ? await loadProfile(authUser.id) : ({ status: 'missing' } as ProfileResult);
     if (result.status === 'forbidden') {
       dropForbiddenSession();
@@ -506,13 +520,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     // Aucune ligne `users` (role absent) : profil minimal patient. Une ligne existante au rôle non
     // mobile a déjà été refusée ci-dessus.
-    const profile = result.status === 'ok' ? result.user : minimalUser(authUser, fallbackEmail);
+    // Ligne existante : son rôle doit être celui de la porte. Nouveau compte (aucune ligne) : la porte décide du rôle.
+    if (result.status === 'ok') assertExpectedRole(result.user, expectedRole);
+    const profile = result.status === 'ok' ? result.user : { ...minimalUser(authUser, fallbackEmail), role: expectedRole };
     await guardProvider(profile);
     return profile;
   };
 
-  const finishOtp = async (authUser: any, fallbackEmail?: string, method?: AuthEventMethod): Promise<User> => {
-    const profile = await resolveOtpProfile(authUser, fallbackEmail);
+  const finishOtp = async (
+    authUser: any,
+    expectedRole: MobileRole,
+    fallbackEmail?: string,
+    method?: AuthEventMethod,
+  ): Promise<User> => {
+    const profile = await resolveOtpProfile(authUser, expectedRole, fallbackEmail);
     signedIn(profile, method);
     return profile;
   };
@@ -536,7 +557,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const session = await verifyMagicLinkToken(token);
       const { data, error } = await supabase.auth.setSession(session);
       if (error) throw error;
-      return await finishOtp(data.user ?? data.session?.user, undefined, 'magic_link');
+      // Le lien magique n'existe que pour les patients (même flux que le web).
+      return await finishOtp(data.user ?? data.session?.user, 'patient', undefined, 'magic_link');
     } finally {
       setLoading(false);
     }
@@ -548,8 +570,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await new Promise((r) => setTimeout(r, 400));
       return;
     }
-    // Aucun canal côté client : le webhook `auth-send-sms-hook` envoie le code par WhatsApp (Labelflow)
-    // pour les numéros RDC (+243), voir le Guide d'intégration mobile, étape 8.
+    // Aucun canal côté client : il est configurable côté serveur (`app_config.otp_delivery_channel` :
+    // 'labelflow_whatsapp' ou 'twilio_sms') et appliqué par le webhook `auth-send-sms-hook`.
+    // L'app l'affiche via la RPC publique `get_public_otp_delivery_info` (voir otpDelivery.ts).
     const { error } = await supabase.auth.signInWithOtp({ phone });
     if (error) throw error;
   };
@@ -557,7 +580,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Id du compte entre la validation du code et l'enregistrement de l'e-mail + mot de passe (aucun mot de passe ici).
   const awaitingCredentialsRef = useRef<string | null>(null);
 
-  const verifyPhoneOtp = async (phone: string, token: string): Promise<PhoneOtpResult> => {
+  const verifyPhoneOtp = async (phone: string, token: string, expectedRole: MobileRole): Promise<PhoneOtpResult> => {
     setLoading(true);
     try {
       if (!supabaseConfigured || !supabase) {
@@ -577,13 +600,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (await requireLoginCredentialsStep(data.user)) {
         // Rôle et statut vérifiés d'abord (refus = session fermée), mais l'app ne s'ouvre pas encore :
         // l'étape e-mail + mot de passe est obligatoire pour un compte créé par téléphone.
-        const profile = await resolveOtpProfile(data.user);
+        const profile = await resolveOtpProfile(data.user, expectedRole);
         awaitingCredentialsRef.current = data.user?.id ?? null;
         // Prestataire inscrit par téléphone (sans e-mail) : la liste des documents part par WhatsApp, en tâche de fond.
         if (profile.role === 'provider') sendProviderDocsOnce(profile.id);
         return { user: profile, needsLoginCredentials: true };
       }
-      const finished = await finishOtp(data.user, undefined, 'phone_otp');
+      const finished = await finishOtp(data.user, expectedRole, undefined, 'phone_otp');
       if (finished.role === 'provider') sendProviderDocsOnce(finished.id);
       return { user: finished, needsLoginCredentials: false };
     } finally {
@@ -595,6 +618,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     newPassword: string,
     confirmPassword: string,
+    role: 'patient' | 'provider',
   ): Promise<{ user: User; outcome: LoginCredentialsOutcome }> => {
     const userId = awaitingCredentialsRef.current;
     if (!supabaseConfigured || !supabase || !userId) {
@@ -605,7 +629,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let outcome: LoginCredentialsOutcome;
       try {
         // Pose aussi le drapeau `credentialsSubmitted:<userId>` (succès, ou e-mail de connexion déjà présent).
-        outcome = await submitLoginCredentials(userId, email, newPassword, confirmPassword);
+        outcome = await submitLoginCredentials(userId, email, newPassword, confirmPassword, role);
       } catch (e) {
         if (e instanceof LoginCredentialsError && e.kind === 'session_expired') {
           // Session de l'OTP expirée : voie Task 6 (purge + message unique), l'étape est abandonnée.
@@ -625,7 +649,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         /* le compte est à jour côté serveur : on retombe sur la session en cours */
       }
       if (!authUser) authUser = (await supabase.auth.getSession()).data.session?.user ?? null;
-      const user = await finishOtp(authUser, email.trim().toLowerCase(), 'phone_otp');
+      const user = await finishOtp(authUser, role, email.trim().toLowerCase(), 'phone_otp');
       return { user, outcome };
     } finally {
       setLoading(false);
@@ -645,7 +669,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   /* ---------- Connexion sociale (OAuth) ---------- */
-  const signInWithProvider = async (provider: OAuthProvider): Promise<User | null> => {
+  const signInWithProvider = async (provider: OAuthProvider, expectedRole: MobileRole): Promise<User | null> => {
     if (!supabaseConfigured || !supabase) {
       throw new Error(translate('Backend non configuré.'));
     }
@@ -669,7 +693,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (code) {
         const { data: sess, error: exErr } = await supabase.auth.exchangeCodeForSession(code);
         if (exErr) throw exErr;
-        return await finishOtp(sess.user, undefined, oauthMethod);
+        return await finishOtp(sess.user, expectedRole, undefined, oauthMethod);
       }
       // Flux implicite : #access_token=…&refresh_token=…
       const hash = result.url.split('#')[1];
@@ -683,7 +707,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             refresh_token,
           });
           if (sErr) throw sErr;
-          return await finishOtp(sess.user, undefined, oauthMethod);
+          return await finishOtp(sess.user, expectedRole, undefined, oauthMethod);
         }
       }
       return null;
@@ -697,6 +721,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser((u) =>
       u && u.id === userId ? { ...u, firstName: input.firstName.trim(), lastName: input.lastName.trim(), postNom: input.postNom?.trim() || undefined } : u,
     );
+  };
+
+  const completeProviderIdentity = async (userId: string, input: ProviderPhoneIdentityInput) => {
+    const result = await completeProviderPhoneProfile(input);
+    setUser((u) =>
+      u && u.id === userId
+        ? { ...u, firstName: input.firstName.trim(), lastName: input.lastName.trim(), postNom: input.postNom?.trim() || undefined, doctorStatus: 'profil_incomplet' }
+        : u,
+    );
+    return result;
   };
 
   const sendPasswordReset = async (email: string) => {
@@ -727,7 +761,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const registerProvider = async (input: RegisterProviderInput) => {
+  const registerProvider = async (input: RegisterProviderInput): Promise<{ specialtyWarning: boolean }> => {
     setLoading(true);
     try {
       if (supabaseConfigured && supabase) {
@@ -748,7 +782,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           countryCode: input.countryCode,
           serviceTypeId,
           proposedSpecialtyLabel,
-          countryId: countryIdForCode(input.countryCode),
+          countryId: await resolveCountryId(input.countryCode),
           city: input.city,
           licenseNumber: input.licenseNumber,
         });
@@ -767,9 +801,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         if (data?.error) throw edgeFunctionError(data);
         // Pas de connexion auto : le compte doit d'abord être validé par l'admin.
-      } else {
-        await new Promise((r) => setTimeout(r, 400));
+        // `specialtyWarning` : le serveur signale une spécialité hors catalogue (à valider par un administrateur).
+        return { specialtyWarning: Boolean(data?.specialtyWarning) };
       }
+      await new Promise((r) => setTimeout(r, 400));
+      return { specialtyWarning: false };
     } finally {
       setLoading(false);
     }
@@ -787,15 +823,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       if (supabaseConfigured && supabase && user) {
-        const patch: Record<string, unknown> = {};
-        if (partial.firstName !== undefined) patch.first_name = partial.firstName;
-        if (partial.lastName !== undefined) patch.last_name = partial.lastName;
-        if (partial.phone !== undefined) patch.phone = partial.phone || null;
-        if (partial.countryCode !== undefined) patch.country_id = countryIdForCode(partial.countryCode);
-        if (partial.preferredLanguage !== undefined) patch.preferred_language = partial.preferredLanguage || null;
+        const phoneProblem = phoneIssue(partial.phone);
+        if (phoneProblem) throw new Error(phoneProblem);
+        const patch = await buildProfilePatch(partial);
         if (Object.keys(patch).length) {
           const { error } = await supabase.from('users').update(patch).eq('id', user.id);
-          if (error) throw mapDuplicateContactError(mapCountryNotOpenError(error));
+          if (error) throw mapInvalidPhoneError(mapDuplicateContactError(mapCountryNotOpenError(error)));
         }
       }
       setUser((u) => (u ? { ...u, ...partial } : u));
@@ -824,7 +857,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(profile);
     logAuthEvent(
       'auth:biometric_unlock',
-      { id: profile.id, role: profile.role, countryId: countryIdForCode(profile.countryCode) },
+      { id: profile.id, role: profile.role, countryCode: profile.countryCode },
       'biometric',
     );
     return true;
@@ -842,7 +875,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (enabled) {
       logAuthEvent(
         'auth:biometric_enroll',
-        { id: user.id, role: user.role, countryId: countryIdForCode(user.countryCode) },
+        { id: user.id, role: user.role, countryCode: user.countryCode },
         'biometric',
       );
     }
@@ -853,7 +886,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     if (user) {
-      logAuthEvent('auth:logout', { id: user.id, role: user.role, countryId: countryIdForCode(user.countryCode) });
+      logAuthEvent('auth:logout', { id: user.id, role: user.role, countryCode: user.countryCode });
     }
     // On vide l'état local D'ABORD → la déconnexion est instantanée et fiable,
     // même si l'appel réseau à Supabase échoue (session expirée, hors-ligne…).
@@ -891,6 +924,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       saveLoginCredentials,
       cancelLoginCredentials,
       completePatientIdentity,
+      completeProviderIdentity,
       signInWithProvider,
       sendPasswordReset,
       registerPatient,

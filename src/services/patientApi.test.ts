@@ -265,6 +265,39 @@ describe('bookConsultation / bookAndPayConsultation (enforced payment lock)', ()
     expect(err.message).toBe("Ce créneau vient d'être réservé, choisissez-en un autre.");
   });
 
+  it("distinguishes the patient's own overlap (no_overlapping_patient_bookings) from a slot taken by someone else", async () => {
+    singleMock.mockResolvedValue({
+      data: null,
+      error: { code: '23P01', message: 'conflicting key value violates exclusion constraint "no_overlapping_patient_bookings"' },
+    });
+    const { bookConsultation, SlotUnavailableError: Err } = load();
+    const err = await bookConsultation(booking).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Err);
+    expect(err.reason).toBe('patient-overlap');
+    expect(err.message).toBe('Vous avez déjà un rendez-vous qui se chevauche, finalisez-le ou annulez-le.');
+  });
+
+  it('keeps the provider overlap (no_overlapping_bookings) on the "slot just taken" message', async () => {
+    singleMock.mockResolvedValue({
+      data: null,
+      error: { code: '23P01', message: 'violates exclusion constraint "no_overlapping_bookings"' },
+    });
+    const err = await load().bookConsultation(booking).catch((e: unknown) => e);
+    expect(err.reason).toBe('overlap');
+  });
+
+  it('maps a bare RLS refusal (42501) to "no longer bookable" instead of the raw error', async () => {
+    singleMock.mockResolvedValue({
+      data: null,
+      error: { code: '42501', message: 'new row violates row-level security policy for table "consultations"' },
+    });
+    const { bookConsultation, BookingRejectedError: Err } = load();
+    const err = await bookConsultation(booking).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Err);
+    expect(err.reason).toBe('not_bookable');
+    expect(err.message).toBe("Ce praticien n'est plus réservable.");
+  });
+
   it('maps the specific one_booking_per_provider_per_day unique violation to SlotUnavailableError("daily-limit")', async () => {
     singleMock.mockResolvedValue({
       data: null,

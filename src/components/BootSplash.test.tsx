@@ -2,10 +2,7 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { BootSplash, POWERED_BY_TEXT, BOOT_WORDMARK_SIZE } from './BootSplash';
 
-jest.mock('react-native-safe-area-context', () => ({
-  SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
-}));
-jest.mock('@/components/BrandLogo', () => ({ BrandLogo: () => null, wordmarkColor: () => '#0F6E5E' }));
+jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 
 const texts = (node: renderer.ReactTestInstance): string[] =>
   node.findAllByType(require('react-native').Text).map((n: renderer.ReactTestInstance) => [n.props.children].flat().join(''));

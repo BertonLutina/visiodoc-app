@@ -1,4 +1,7 @@
-import { fetchOtpDeliveryInfo, otpIntroText, parseOtpDeliveryInfo, sendCodeLabel } from './otpDelivery';
+import { fetchOtpDeliveryInfo, otpIntroText, parseOtpDeliveryInfo, phoneEntryDisplay, sendCodeLabel } from './otpDelivery';
+import { en } from '@/i18n/locales/en';
+import { ln } from '@/i18n/locales/ln';
+import { sw } from '@/i18n/locales/sw';
 import { setCurrentLangCode } from '@/i18n/core';
 
 const mockRpc = jest.fn();
@@ -52,5 +55,57 @@ describe('fetchOtpDeliveryInfo (MOB-1211-1 §3)', () => {
   it('ignores an unknown channel and defaults a missing duration to 5 minutes', () => {
     expect(parseOtpDeliveryInfo({ channel: 'carrier_pigeon', expiry_seconds: 300 })).toBeNull();
     expect(parseOtpDeliveryInfo({ channel: 'twilio_sms' })).toEqual({ channel: 'sms', validityMinutes: 5 });
+  });
+});
+
+describe('phoneEntryDisplay (Planii Iyaipv744SxP, EJUHqREV-PBQ)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const fs = require('fs');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const path = require('path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+  it('A: WhatsApp channel gives the WhatsApp sub-label and logo', () => {
+    expect(phoneEntryDisplay({ channel: 'whatsapp', validityMinutes: 5 })).toEqual({
+      sub: 'Code de vérification par WhatsApp',
+      whatsapp: true,
+    });
+  });
+
+  it('B: SMS channel gives the SMS sub-label and the phone icon', () => {
+    expect(phoneEntryDisplay({ channel: 'sms', validityMinutes: 5 })).toEqual({
+      sub: 'Code de vérification par SMS',
+      whatsapp: false,
+    });
+  });
+
+  it('C: failure (null) gives a neutral label without any channel word', () => {
+    const d = phoneEntryDisplay(null);
+    expect(d).toEqual({ sub: 'Recevoir un code de vérification', whatsapp: false });
+    expect(d.sub).not.toMatch(/whatsapp|sms/i);
+  });
+
+  it('D: phone-login takes its channel only from the server hook and ignores any channel param', () => {
+    const src = read('app/(auth)/phone-login.tsx');
+    expect(src).not.toMatch(/channelParam|wantsWhatsapp/);
+    expect(src).not.toMatch(/channel\??:\s*string/);
+    expect(src).toContain('useOtpDeliveryInfo()');
+    expect(src).toMatch(/otpInfo\?\.channel === 'whatsapp'/);
+  });
+
+  it.each(['app/(auth)/login.tsx', 'app/(auth)/login-provider.tsx'])('E: %s has no WhatsApp entry or channel param', (file) => {
+    const src = read(file);
+    expect(src).not.toMatch(/label:\s*'WhatsApp'/);
+    expect(src).not.toMatch(/channel:\s*'whatsapp'/);
+    expect(src).not.toMatch(/params\??\.|params:\s*\{ channel/);
+    expect(src.match(/label:\s*'Numéro de téléphone'/g)).toHaveLength(1);
+  });
+
+  it('G: the neutral label is translated in en, ln and sw', () => {
+    for (const dict of [en, ln, sw] as Record<string, string>[]) {
+      expect(dict['Recevoir un code de vérification']).toBeTruthy();
+      expect(dict['Code de vérification par SMS']).toBeTruthy();
+      expect(dict['Code de vérification par WhatsApp']).toBeTruthy();
+    }
   });
 });

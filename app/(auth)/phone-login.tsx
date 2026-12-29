@@ -14,7 +14,12 @@ import { GenderField } from '@/components/GenderField';
 import { DateField } from '@/components/DateField';
 import { colors } from '@/theme/colors';
 import { birthDateIssue, birthDateMessage } from '@/utils/birthDate';
-import { needsPhoneIdentity, PHONE_IDENTITY_COUNTRY_CODE } from '@/services/patientIdentity';
+import { needsPhoneIdentity } from '@/services/patientIdentity';
+import { needsProviderIdentity } from '@/services/providerPhoneSignup';
+import { Autocomplete } from '@/components/Autocomplete';
+import { SPECIALIZATIONS } from '@/config/specializations';
+import { CountryPicker } from '@/components/CountryPicker';
+import { useActiveCountries } from '@/hooks/useActiveCountries';
 import { countryUsesPostnom } from '@/config/countries';
 import { identityNamesComplete } from '@/utils/identityNames';
 import type { Gender } from '@/services/registration';
@@ -26,7 +31,8 @@ import {
   loginCredentialsErrorMessage,
   markCodeSent,
 } from '@/services/registration';
-import { fetchOtpDeliveryInfo, otpIntroText, otpSentText, sendCodeLabel, type OtpDeliveryInfo } from '@/services/otpDelivery';
+import { useOtpDeliveryInfo } from '@/hooks/useOtpDeliveryInfo';
+import { otpIntroText, otpSentText, sendCodeLabel, type OtpDeliveryInfo } from '@/services/otpDelivery';
 import { WhatsAppIcon } from '@/components/WhatsAppIcon';
 import { LegalNotice, HealthConsentCheckbox } from '@/components/LegalConsent';
 import { healthConsentIssue } from '@/services/legal';
@@ -36,10 +42,10 @@ import { useT } from '@/i18n';
 
 export default function PhoneLogin() {
   const t = useT();
-  const { sendPhoneOtp, verifyPhoneOtp, saveLoginCredentials, cancelLoginCredentials, completePatientIdentity, loading } =
+  const { sendPhoneOtp, verifyPhoneOtp, saveLoginCredentials, cancelLoginCredentials, completePatientIdentity, completeProviderIdentity, loading } =
     useAuth();
-  const { role, channel: channelParam } = useLocalSearchParams<{ role?: string; channel?: string }>();
-  const wantsWhatsapp = channelParam === 'whatsapp';
+  // Un ancien lien profond peut encore passer `?channel=whatsapp` : ignoré, le canal vient du serveur.
+  const { role } = useLocalSearchParams<{ role?: string }>();
   const isProvider = role === 'provider';
   const tint = isProvider ? colors.accent : colors.primary;
   const tileBg = isProvider ? 'bg-accent-50' : 'bg-primary-50';
@@ -52,15 +58,21 @@ export default function PhoneLogin() {
   const [identityFirstName, setIdentityFirstName] = useState('');
   const [identityLastName, setIdentityLastName] = useState('');
   const [identityPostNom, setIdentityPostNom] = useState('');
-  const identityUsesPostnom = countryUsesPostnom(PHONE_IDENTITY_COUNTRY_CODE);
   // Le genre n'est demandé qu'ici : il est repris dans le profil, jamais redemandé.
   const [gender, setGender] = useState<Gender | null>(null);
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [city, setCity] = useState('');
   const [commune, setCommune] = useState('');
+  const [specialization, setSpecialization] = useState('Médecine générale');
+  const [licenseNumber, setLicenseNumber] = useState('');
   const [healthConsent, setHealthConsent] = useState<boolean>(HEALTH_CONSENT_DEFAULT); // décision produit, voir legalVersions.ts
-  // Connexion : aucun choix de Visiodoc. Pays de l'étape d'identité d'une première inscription : RDC (inchangé).
-  const countryCode = PHONE_IDENTITY_COUNTRY_CODE;
+  // Connexion : aucun choix de Visiodoc. Pays de l'étape d'identité (création du compte) : le pays ouvert, ou celui
+  // choisi s'il y en a plusieurs ; absent (aucun pays lisible) : rien n'est affiché et rien n'est inventé.
+  const openCountries = useActiveCountries();
+  const [chosenCountryCode, setChosenCountryCode] = useState<string | null>(null);
+  const countryCode: string | undefined =
+    openCountries.find((c) => c.code === chosenCountryCode)?.code ?? openCountries[0]?.code;
+  const identityUsesPostnom = countryUsesPostnom(countryCode);
   const [fullPhone, setFullPhone] = useState('');
   const [code, setCode] = useState('');
   const [sending, setSending] = useState(false);
@@ -74,20 +86,7 @@ export default function PhoneLogin() {
   // hors de l'écran (module) : revenir en arrière puis rouvrir l'écran ne la contourne pas.
   const [now, setNow] = useState(() => Date.now());
   // Canal et durée du code (RPC publique) ; `null` tant que la lecture n'a pas abouti : libellé neutre.
-  const [serverOtpInfo, setOtpInfo] = useState<OtpDeliveryInfo | null>(null);
-  // Connexion « WhatsApp » choisie par la personne : le texte annonce WhatsApp (durée du serveur, 5 min par défaut).
-  const otpInfo: OtpDeliveryInfo | null = wantsWhatsapp
-    ? { channel: 'whatsapp', validityMinutes: serverOtpInfo?.validityMinutes ?? 5 }
-    : serverOtpInfo;
-  useEffect(() => {
-    let cancelled = false;
-    void fetchOtpDeliveryInfo().then((info) => {
-      if (!cancelled) setOtpInfo(info);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const otpInfo: OtpDeliveryInfo | null = useOtpDeliveryInfo();
 
   const remaining = codeCooldownRemaining(fullPhone, now);
 
@@ -136,9 +135,17 @@ export default function PhoneLogin() {
   const onVerify = async () => {
     setErrorMsg(null);
     try {
-      const result = await verifyPhoneOtp(fullPhone, code);
+      const result = await verifyPhoneOtp(fullPhone, code, isProvider ? 'provider' : 'patient');
       // MOB-1211-1 : un patient sans identité renseigne d'abord nom, genre, date de naissance (18 ans), ville, commune.
       if (!isProvider && result.user && needsPhoneIdentity(result.user)) {
+        setCode('');
+        setIdentityUserId(result.user.id);
+        setAfterIdentity(result.needsLoginCredentials ? 'credentials' : 'home');
+        setStep('identity');
+        return;
+      }
+      // B1 : praticien au numéro neuf (aucune ligne `users`) : identité praticien, le compte est créé par `provision-user`.
+      if (isProvider && result.user && needsProviderIdentity(result.user)) {
         setCode('');
         setIdentityUserId(result.user.id);
         setAfterIdentity(result.needsLoginCredentials ? 'credentials' : 'home');
@@ -159,6 +166,30 @@ export default function PhoneLogin() {
   const onSaveIdentity = async () => {
     setErrorMsg(null);
     if (!identityUserId) return;
+    if (isProvider) {
+      setSaving(true);
+      try {
+        const { specialtyWarning } = await completeProviderIdentity(identityUserId, {
+          firstName: identityFirstName,
+          lastName: identityLastName,
+          postNom: identityPostNom,
+          gender,
+          city,
+          specialization,
+          licenseNumber,
+          countryCode,
+        });
+        if (countryCode) void recordPlaceIfNew(city, '', countryCode);
+        if (specialtyWarning) Alert.alert(t('Ta spécialité doit être validée par un administrateur.'));
+        if (afterIdentity === 'credentials') setStep('credentials');
+        else router.replace('/(provider)');
+      } catch (e: any) {
+        setErrorMsg(authErrorMessage(e));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     // Consentement santé : contrôlé avant tout appel réseau.
     const consentIssue = healthConsentIssue(healthConsent);
     if (consentIssue) {
@@ -181,8 +212,9 @@ export default function PhoneLogin() {
         city,
         commune,
         healthConsent,
+        countryCode,
       });
-      void recordPlaceIfNew(city, commune, countryCode); // saisie libre inconnue, au mieux
+      if (countryCode) void recordPlaceIfNew(city, commune, countryCode); // saisie libre inconnue, au mieux
       if (afterIdentity === 'credentials') setStep('credentials');
       else router.replace('/(patient)');
     } catch (e: any) {
@@ -205,7 +237,7 @@ export default function PhoneLogin() {
     setErrorMsg(null);
     setSaving(true);
     try {
-      const { user: u, outcome } = await saveLoginCredentials(email, password, confirmPassword);
+      const { user: u, outcome } = await saveLoginCredentials(email, password, confirmPassword, isProvider ? 'provider' : 'patient');
       clearCredentials();
       // L'e-mail ne sert à se connecter qu'après le clic sur le lien de confirmation : on le dit avant d'entrer.
       Alert.alert(
@@ -248,7 +280,7 @@ export default function PhoneLogin() {
       <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 24 }}>
         <View className="items-center mb-8">
           <View className={`w-14 h-14 rounded-3xl items-center justify-center mb-4 ${tileBg}`}>
-            {wantsWhatsapp ? <WhatsAppIcon size={34} /> : <Smartphone color={tint} size={28} />}
+            {otpInfo?.channel === 'whatsapp' ? <WhatsAppIcon size={34} /> : <Smartphone color={tint} size={28} />}
           </View>
           <ScreenTitle center>
             {step === 'phone'
@@ -322,28 +354,45 @@ export default function PhoneLogin() {
           </>
         ) : step === 'identity' ? (
           <>
+            <CountryPicker label={t('Visiodoc du compte')} value={countryCode ?? ''} onSelect={(c) => setChosenCountryCode(c.code)} />
             <Field label={t('Prénom')} placeholder="Marie" value={identityFirstName} onChangeText={setIdentityFirstName} />
             <Field label={t('Nom')} placeholder="Konaté" value={identityLastName} onChangeText={setIdentityLastName} />
             {identityUsesPostnom ? (
               <Field label={t('Post-nom')} placeholder="Mbala" value={identityPostNom} onChangeText={setIdentityPostNom} />
             ) : null}
             <GenderField value={gender} onChange={setGender} />
-            <DateField
-              label={t('Date de naissance')}
-              value={dateOfBirth}
-              onChange={setDateOfBirth}
-              placeholder={t('Choisir une date')}
-              maximumDate={new Date()}
-              startOnYearSelection
-            />
+            {isProvider ? null : (
+              <DateField
+                label={t('Date de naissance')}
+                value={dateOfBirth}
+                onChange={setDateOfBirth}
+                placeholder={t('Choisir une date')}
+                maximumDate={new Date()}
+                startOnYearSelection
+              />
+            )}
             <CityCommuneFields
+              cityOnly={isProvider}
               city={city}
               commune={commune}
               countryCode={countryCode}
               onCityChange={setCity}
               onCommuneChange={setCommune}
             />
-            <HealthConsentCheckbox checked={healthConsent} onChange={setHealthConsent} />
+            {isProvider ? (
+              <>
+                <Autocomplete
+                  label={t('Spécialisation')}
+                  value={specialization}
+                  onChangeText={setSpecialization}
+                  options={SPECIALIZATIONS}
+                  placeholder={t('Ex : Cardiologie')}
+                />
+                <Field label={t('N° Licence')} placeholder="SN-MG-2019-0042" value={licenseNumber} onChangeText={setLicenseNumber} />
+              </>
+            ) : (
+              <HealthConsentCheckbox checked={healthConsent} onChange={setHealthConsent} />
+            )}
             {errorMsg ? (
               <View className="bg-red-50 rounded-2xl px-4 py-3 mb-3">
                 <Text className="font-sans-medium text-sm text-danger text-center">{errorMsg}</Text>
@@ -360,8 +409,7 @@ export default function PhoneLogin() {
                 ) ||
                 !city.trim() ||
                 !gender ||
-                !dateOfBirth ||
-                !healthConsent
+                (isProvider ? !specialization.trim() || !licenseNumber.trim() : !dateOfBirth || !healthConsent)
               }
               onPress={onSaveIdentity}
             />

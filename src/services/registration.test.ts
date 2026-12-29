@@ -75,6 +75,12 @@ const baseInput = {
 };
 
 describe('buildRegisterPrestaBody', () => {
+  it('refuses an invalid phone before any network call', () => {
+    expect(() => buildRegisterPrestaBody({ ...baseInput, phone: '+2431234' })).toThrow(
+      'Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.',
+    );
+  });
+
   it('omits the phone key when the number is empty, keeps it when filled', () => {
     expect(buildRegisterPrestaBody({ ...baseInput, phone: '' })).not.toHaveProperty('phone');
     expect(buildRegisterPrestaBody({ ...baseInput, phone: undefined })).not.toHaveProperty('phone');
@@ -238,8 +244,13 @@ describe('edgeFunctionError with a non-string error', () => {
 const GUIDE_WEAK_PASSWORD = 'Le mot de passe doit comporter au moins 10 caractères et inclure au moins une lettre et un chiffre.';
 const GUIDE_CONFLICT = 'Cette adresse e-mail ou ce numéro de téléphone est déjà associé à un compte.';
 const GUIDE_EMAIL_FAILED = "Impossible d'envoyer l'e-mail de confirmation. Veuillez réessayer dans quelques instants.";
-const CD_UUID = '5845fc2a-0579-4604-a4cd-adcc1dabab6c';
-const NE_UUID = '602311ca-5958-4877-af57-65c44d7a3031';
+// UUID tels qu'en base UAT (différents de ceux de la config, qui sont ceux de Pro) : lus via resolveCountryId.
+const CD_UUID = 'uat-cd-0000-4000-8000-000000000001';
+const NE_UUID = 'uat-ne-0000-4000-8000-000000000002';
+const mockResolveCountryId = jest.fn(async (code?: string) => ({ CD: CD_UUID, NE: NE_UUID } as Record<string, string>)[code ?? '']);
+jest.mock('@/services/activeCountries', () => ({
+  resolveCountryId: (c?: string) => mockResolveCountryId(c),
+}));
 
 const patientInput = {
   email: '  Patient@Example.com ',
@@ -450,7 +461,7 @@ describe('registerPatientAccount', () => {
     expect(body.countryId).toBe(CD_UUID);
   });
 
-  it('omits countryId when the chosen code has no country UUID in the app config', async () => {
+  it('omits countryId when the chosen code has no country row in the database', async () => {
     await registerPatientAccount({ ...patientInput, countryCode: 'SN' });
     const body = mockInvoke.mock.calls[0][1].body;
     expect(Object.keys(body)).not.toContain('countryId');
@@ -702,11 +713,48 @@ describe('setLoginCredentials', () => {
     await setLoginCredentials(GUIDE_EMAIL, GUIDE_PASSWORD, GUIDE_PASSWORD);
     expect(mockInvoke).toHaveBeenCalledTimes(1);
     expect(mockInvoke).toHaveBeenCalledWith('set-login-credentials', {
-      body: { email: GUIDE_EMAIL, newPassword: GUIDE_PASSWORD, confirmPassword: GUIDE_PASSWORD },
+      body: { email: GUIDE_EMAIL, newPassword: GUIDE_PASSWORD, confirmPassword: GUIDE_PASSWORD, role: 'patient' },
     });
     const body = mockInvoke.mock.calls[0][1].body;
-    expect(Object.keys(body).sort()).toEqual(['confirmPassword', 'email', 'newPassword']);
+    expect(Object.keys(body).sort()).toEqual(['confirmPassword', 'email', 'newPassword', 'role']);
     expect(Object.keys(body)).not.toContain('password');
+  });
+
+  it('F: role provider is sent in the body when given', async () => {
+    await setLoginCredentials(GUIDE_EMAIL, GUIDE_PASSWORD, GUIDE_PASSWORD, 'provider');
+    expect(mockInvoke.mock.calls[0][1].body).toEqual({
+      email: GUIDE_EMAIL,
+      newPassword: GUIDE_PASSWORD,
+      confirmPassword: GUIDE_PASSWORD,
+      role: 'provider',
+    });
+  });
+
+  it("G: the role is always sent, 'patient' when none is given (a provider is never created as patient by omission)", async () => {
+    await setLoginCredentials(GUIDE_EMAIL, GUIDE_PASSWORD, GUIDE_PASSWORD);
+    expect(mockInvoke.mock.calls[0][1].body.role).toBe('patient');
+  });
+
+  it('INVALID_PHONE_FORMAT (400) is mapped to a clear message', async () => {
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: httpError(400, { success: false, code: 'INVALID_PHONE_FORMAT', error: 'x' }),
+    });
+    const err = await run();
+    expect(err.kind).toBe('invalid_phone');
+    expect(loginCredentialsErrorMessage(err)).toBe('Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.');
+  });
+
+  it('H: 409 PHONE_ALREADY_USED is mapped to a clear French message', async () => {
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: httpError(409, { success: false, code: 'PHONE_ALREADY_USED', error: 'x' }),
+    });
+    const err = await run();
+    expect(err.kind).toBe('phone_already_used');
+    expect(loginCredentialsErrorMessage(err)).toBe(
+      'Ce numéro est déjà utilisé par un autre compte. Connecte-toi avec ce numéro ou contacte le support.',
+    );
   });
 
   it('trims and lowercases the e-mail but never touches the password', async () => {
@@ -715,6 +763,7 @@ describe('setLoginCredentials', () => {
       email: GUIDE_EMAIL,
       newPassword: 'Abcdefghij12',
       confirmPassword: 'Abcdefghij12',
+      role: 'patient',
     });
   });
 

@@ -77,3 +77,44 @@ describe('toE164 with a world dialling code (Belgium, Portugal, France)', () => 
     expect(toE164('0032475123456', '+243')).toBe('+32475123456');
   });
 });
+
+import { isValidE164, mapInvalidPhoneError, phoneIssue } from './phone';
+
+describe('isValidE164 (même règle que le serveur : E.164 valide pour son pays)', () => {
+  it('accepts real numbers', () => {
+    expect(isValidE164('+243812345678')).toBe(true);
+    expect(isValidE164('+32475123456')).toBe(true);
+    expect(isValidE164('+22790123456')).toBe(true);
+  });
+  it('refuses placeholders, wrong length and missing +', () => {
+    expect(isValidE164('+2430000000000')).toBe(false);
+    expect(isValidE164('+24381234')).toBe(false);
+    expect(isValidE164('812345678')).toBe(false);
+    expect(isValidE164('')).toBe(false);
+    expect(isValidE164(undefined)).toBe(false);
+  });
+});
+
+describe('phoneIssue', () => {
+  it('is null for an empty (optional) or valid number', () => {
+    expect(phoneIssue('')).toBeNull();
+    expect(phoneIssue(undefined)).toBeNull();
+    expect(phoneIssue('+243812345678')).toBeNull();
+  });
+  it('gives the clear message for an invalid number', () => {
+    expect(phoneIssue('+2431')).toBe('Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.');
+  });
+});
+
+describe('mapInvalidPhoneError', () => {
+  const message = 'Numéro invalide pour ce pays. Vérifie l’indicatif et le numéro.';
+  it('maps Postgres 22023, the function code and the message text', () => {
+    expect((mapInvalidPhoneError({ code: '22023', message: 'x' }) as Error).message).toBe(message);
+    expect((mapInvalidPhoneError({ code: 'INVALID_PHONE_FORMAT' }) as Error).message).toBe(message);
+    expect((mapInvalidPhoneError({ message: 'INVALID_PHONE_FORMAT: phone' }) as Error).message).toBe(message);
+  });
+  it('leaves other errors untouched', () => {
+    const other = { code: '23505', message: 'dup' };
+    expect(mapInvalidPhoneError(other)).toBe(other);
+  });
+});
