@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, Field } from '@/components/ui';
 import { AvatarPicker } from '@/components/AvatarPicker';
 import { CountryPicker } from '@/components/CountryPicker';
@@ -42,7 +43,7 @@ export default function ProfileEdit() {
         <Text className="font-sans-bold text-lg text-ink">{t('Modifier le profil')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 12 }}>
+      <KeyboardForm contentContainerStyle={{ padding: 20, paddingTop: 12 }}>
         <View className="items-center mb-6">
           <AvatarPicker
             initials={`${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase() || 'VD'}
@@ -67,7 +68,7 @@ export default function ProfileEdit() {
         ) : null}
 
         <Button label={t('Enregistrer')} loading={loading} onPress={onSave} className="mt-2" />
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

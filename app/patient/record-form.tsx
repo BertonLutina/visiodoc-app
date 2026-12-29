@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, Field, SectionTitle } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
@@ -227,7 +228,7 @@ export default function RecordForm() {
         <Text className="font-sans-bold text-lg text-ink">{isEdit ? t("Modifier l'entrée") : t('Nouvelle entrée')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         {recordsError ? (
           <View className="bg-surface border border-line rounded-3xl p-6 items-center mb-4">
             <Text className="font-sans-semibold text-ink text-center">{t('Erreur de chargement. Réessayez.')}</Text>
@@ -309,7 +310,7 @@ export default function RecordForm() {
 
         <Button label={t('Enregistrer')} onPress={onSave} loading={saving} className="mb-3" />
         {isEdit ? <Button label={t('Archiver')} variant="outline" onPress={onArchive} /> : null}
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

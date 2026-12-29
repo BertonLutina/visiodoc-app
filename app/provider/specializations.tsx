@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { FormTextInput, KeyboardForm } from '@/components/KeyboardForm';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, ChevronLeft, Plus, X } from 'lucide-react-native';
@@ -77,7 +78,7 @@ export default function SpecializationsScreen() {
         <Text className="font-sans-bold text-lg text-ink">{t('Spécialisation')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }} keyboardShouldPersistTaps="handled">
+      <KeyboardForm contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
         <Text className="font-sans text-sm text-muted mb-3">
           {t('Choisissez votre spécialisation.')}
         </Text>
@@ -106,7 +107,7 @@ export default function SpecializationsScreen() {
           ) : null}
         </View>
 
-        <TextInput
+        <FormTextInput
           value={query}
           onChangeText={setQuery}
           placeholder={t('Rechercher (ex : cardio, pédiatrie…)')}
@@ -161,7 +162,7 @@ export default function SpecializationsScreen() {
         <Pressable onPress={() => router.push('/provider/specialty-change')} className="self-center mt-4 p-2">
           <Text className="font-sans-semibold text-sm text-accent underline">{t('Demander un changement de spécialité')}</Text>
         </Pressable>
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

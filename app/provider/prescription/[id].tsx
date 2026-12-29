@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Trash2 } from 'lucide-react-native';
+import { FormTextInput, KeyboardForm } from '@/components/KeyboardForm';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { PrescriptionStatusBadge } from '@/components/PrescriptionStatusBadge';
 import { colors } from '@/theme/colors';
@@ -170,7 +171,7 @@ export default function ProviderPrescriptionScreen() {
   const field = (line: Line, label: string, value: string, onChange: (v: string) => void, numeric = false) => (
     <View className="mt-2">
       <Text className="font-sans text-xs text-muted mb-1">{label}</Text>
-      <TextInput
+      <FormTextInput
         value={value}
         onChangeText={onChange}
         editable={busy === null}
@@ -203,8 +204,7 @@ export default function ProviderPrescriptionScreen() {
           </Pressable>
         </View>
       ) : (
-        <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }} keyboardShouldPersistTaps="handled">
+        <KeyboardForm contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
             <Card className="mb-3">
               <Text className="font-sans text-xs text-muted">{ctx.isChild ? t('Enfant') : t('Patient')}</Text>
               <Text className="font-sans-bold text-ink mt-0.5">
@@ -236,7 +236,7 @@ export default function ProviderPrescriptionScreen() {
               <Text className="font-sans text-xs text-muted mb-3">{t('Ordonnance signée : elle ne peut plus être modifiée.')}</Text>
             ) : (
               <View className="mb-3">
-                <TextInput
+                <FormTextInput
                   value={query}
                   onChangeText={setQuery}
                   editable={busy === null}
@@ -340,8 +340,7 @@ export default function ProviderPrescriptionScreen() {
                 <Button label={t("Signer l'ordonnance")} variant="accent" onPress={askToSign} disabled={busy !== null || lines.length === 0} />
               </>
             )}
-          </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardForm>
       )}
     </SafeAreaView>
   );

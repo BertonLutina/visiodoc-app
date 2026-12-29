@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Field, ScreenTitle } from '@/components/ui';
@@ -63,10 +64,7 @@ export default function RegisterProvider() {
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <View className="items-center mb-7 mt-2">
           <View className="w-14 h-14 rounded-3xl bg-accent items-center justify-center mb-4">
             <BrandGlyph size={36} color={colors.white} cameraColor={colors.accent} />
@@ -152,7 +150,7 @@ export default function RegisterProvider() {
             </View>
           </>
         )}
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

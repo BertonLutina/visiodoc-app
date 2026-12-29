@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Avatar, Badge, Card } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { isProviderAbsent, providerAbsentLabel, typeLabel } from '@/utils/format';
@@ -148,7 +149,7 @@ export default function ProviderConsultations() {
         </View>
       </View>
 
-      <ScrollView
+      <KeyboardForm
         contentContainerStyle={{ padding: 20, paddingTop: 12 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} />
@@ -158,7 +159,7 @@ export default function ProviderConsultations() {
           <Row key={c.id} c={c} canStart={tab !== 'past'} />
         ))}
         {data.length === 0 && <Text className="text-center font-sans text-muted mt-10">{t('Aucune consultation.')}</Text>}
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
+import { FormTextInput, KeyboardForm, KeyboardSheet } from '@/components/KeyboardForm';
 import { CheckCircle2, Phone, RefreshCw, X } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { useT } from '@/i18n';
@@ -143,8 +144,7 @@ export function MobileMoneyModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/50">
-        <View className="bg-bg rounded-t-3xl px-5 pt-5 pb-8 max-h-[90%]">
+      <KeyboardSheet onBackdropPress={onClose} className="bg-bg rounded-t-3xl px-5 pt-5 pb-8">
           <View className="flex-row items-center justify-between mb-4">
             <Text className="font-sans-bold text-lg text-ink">
               {t('Paiement Mobile Money')}
@@ -154,7 +154,7 @@ export function MobileMoneyModal({
             </Pressable>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <KeyboardForm fill={false} keyboardSpace={false}>
             {amountLabel ? (
               <View className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 mb-4">
                 <Text className="font-sans-bold text-base text-emerald-800">{amountLabel}</Text>
@@ -171,7 +171,7 @@ export function MobileMoneyModal({
                     <Phone color={colors.accent} size={16} />
                     <Text className="font-sans-bold text-sm text-ink ml-1.5">+243</Text>
                   </View>
-                  <TextInput
+                  <FormTextInput
                     value={phone}
                     onChangeText={handlePhoneChange}
                     placeholder="0854298797"
@@ -304,9 +304,8 @@ export function MobileMoneyModal({
                 ) : null}
               </View>
             )}
-          </ScrollView>
-        </View>
-      </View>
+          </KeyboardForm>
+      </KeyboardSheet>
     </Modal>
   );
 }

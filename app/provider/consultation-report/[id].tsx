@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
+import { FormTextInput, KeyboardForm } from '@/components/KeyboardForm';
 import { Button, Card } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
@@ -133,7 +134,7 @@ export default function ConsultationReportScreen() {
   const renderField = (label: string, field: keyof ReportFields) => (
     <View className="mb-4">
       <Text className="font-sans-bold text-ink mb-1.5">{label}</Text>
-      <TextInput
+      <FormTextInput
         value={fields[field]}
         onChangeText={(v) => setFields((p) => ({ ...p, [field]: v }))}
         multiline
@@ -176,8 +177,7 @@ export default function ConsultationReportScreen() {
           </Pressable>
         </View>
       ) : (
-        <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }} keyboardShouldPersistTaps="handled">
+        <KeyboardForm contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
             <Card className="mb-4">
               <Text className="font-sans text-xs text-muted">{t('Patient')}</Text>
               {report.isChild ? (
@@ -238,8 +238,7 @@ export default function ConsultationReportScreen() {
                 disabled={busy !== null || conflict}
               />
             ) : null}
-          </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardForm>
       )}
     </SafeAreaView>
   );

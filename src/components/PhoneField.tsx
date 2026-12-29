@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { FormTextInput } from '@/components/KeyboardForm';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronDown, Search, X, Check } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
@@ -73,7 +74,7 @@ export function PhoneField({ label, initialValue, onChange, defaultDialCountry, 
           <Text className="text-base text-ink font-sans-medium mr-1">{dial.dialCode}</Text>
           <ChevronDown color={colors.muted} size={18} />
         </Pressable>
-        <TextInput
+        <FormTextInput
           testID="phone-local-input"
           placeholder="81 234 5678"
           placeholderTextColor={colors.muted}

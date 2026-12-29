@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Field, ScreenTitle } from '@/components/ui';
@@ -114,7 +115,7 @@ export default function RegisterPatient() {
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <View className="items-center mb-7 mt-2">
           <View className="mb-4"><BrandLogo size={48} withWordmark /></View>
           <ScreenTitle center>{t('Créons votre compte')}</ScreenTitle>
@@ -184,7 +185,7 @@ export default function RegisterPatient() {
             {t('Se connecter')}
           </Link>
         </View>
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

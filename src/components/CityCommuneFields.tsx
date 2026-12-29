@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, Text, View } from 'react-native';
+import { FormTextInput } from '@/components/KeyboardForm';
 import { MapPin } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { useT } from '@/i18n';
@@ -60,7 +61,7 @@ function SuggestField({ label, value, onChangeText, placeholder, suggestions, di
   return (
     <View className="mb-4">
       <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text>
-      <TextInput
+      <FormTextInput
         testID={testID}
         value={value}
         onChangeText={onChangeText}

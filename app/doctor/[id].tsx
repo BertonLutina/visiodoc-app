@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Video, MessageCircle, Phone, CalendarX } from 'lucide-react-native';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Avatar, Button, SectionTitle, Stars } from '@/components/ui';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { formatDoctorFee } from '@/utils/format';
@@ -310,7 +311,7 @@ export default function DoctorProfile() {
         <Text className="font-sans-bold text-lg text-ink">{t('Profil du praticien')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
+      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
         <View className="items-center mb-6">
           <Avatar initials={doctor.initials} size={80} uri={doctor.avatarUrl} />
           <Text className="font-serif-bold text-2xl text-ink mt-3">
@@ -484,7 +485,7 @@ export default function DoctorProfile() {
             />
           </>
         )}
-      </ScrollView>
+      </KeyboardForm>
 
       <MobileMoneyModal
         visible={mmConsultationId !== null}

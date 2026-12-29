@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Smartphone } from 'lucide-react-native';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, Field, ScreenTitle } from '@/components/ui';
 import { PhoneField } from '@/components/PhoneField';
 import { splitE164 } from '@/data/dialCodes';
@@ -244,7 +245,7 @@ export default function PhoneLogin() {
         <Text className="font-sans-bold text-lg text-ink">{t('Connexion par téléphone')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 24 }} keyboardShouldPersistTaps="handled">
+      <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 24 }}>
         <View className="items-center mb-8">
           <View className={`w-14 h-14 rounded-3xl items-center justify-center mb-4 ${tileBg}`}>
             {wantsWhatsapp ? <WhatsAppIcon size={34} /> : <Smartphone color={tint} size={28} />}
@@ -394,7 +395,7 @@ export default function PhoneLogin() {
             />
           </>
         )}
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

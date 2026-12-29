@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, Text, View } from 'react-native';
+import { FormTextInput } from '@/components/KeyboardForm';
 import { Check, Plus } from 'lucide-react-native';
 import { colors } from '@/theme/colors';
 import { useT } from '@/i18n';
@@ -50,7 +51,7 @@ export function Autocomplete({
   return (
     <View className="mb-4">
       {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
-      <TextInput
+      <FormTextInput
         value={value}
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}

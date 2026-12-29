@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { Button, Card, Field, SectionTitle } from '@/components/ui';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { colors } from '@/theme/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAsync } from '@/hooks/useAsync';
@@ -96,7 +97,7 @@ export default function ChildDetail() {
         <Text className="font-sans-bold text-lg text-ink">{child ? child.firstName : t('Enfant')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <KeyboardForm contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         {childReq.error ? (
           <Text className="font-sans text-sm text-muted text-center mb-4">{t('Erreur de chargement. Réessayez.')}</Text>
         ) : null}
@@ -154,7 +155,7 @@ export default function ChildDetail() {
             />
           </Card>
         ))}
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

@@ -1,19 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CalendarOff, ChevronLeft, Clock, Info, Plane, Plus, Trash2, X } from 'lucide-react-native';
+import { FormTextInput, KeyboardForm, KeyboardSheet } from '@/components/KeyboardForm';
 import { Button } from '@/components/ui';
 import { AvailabilityTabs } from '@/components/AvailabilityTabs';
 import { MonthCalendar } from '@/components/MonthCalendar';
@@ -336,9 +334,7 @@ export default function AvailabilityExceptions() {
       </ScrollView>
 
       <Modal visible={formOpen} animationType="slide" transparent onRequestClose={closeForm}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
-          <Pressable className="flex-1 bg-black/40 justify-end" onPress={closeForm}>
-            <Pressable className="bg-bg rounded-t-3xl overflow-hidden" style={{ maxHeight: '92%' }} onPress={() => {}}>
+        <KeyboardSheet onBackdropPress={closeForm} pin className="bg-bg rounded-t-3xl overflow-hidden">
               <View className="flex-row items-center justify-between px-5 py-4" style={{ backgroundColor: colors.accent }}>
                 <Text className="font-serif-bold text-xl text-white">
                   {picking
@@ -353,7 +349,7 @@ export default function AvailabilityExceptions() {
               </View>
 
               {picking && pickingRange ? (
-                <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16 }}>
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16 }}>
                   {TIME_OPTIONS.filter((opt) =>
                     picking.which === 'end' ? toMinutes(opt) > toMinutes(pickingRange.start) : true,
                   ).map((opt) => {
@@ -371,8 +367,9 @@ export default function AvailabilityExceptions() {
                 </ScrollView>
               ) : (
                 <>
-                  <ScrollView
-                    keyboardShouldPersistTaps="handled"
+                  <KeyboardForm
+                    fill
+                    keyboardSpace={false}
                     contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 }}
                   >
                     <Text className="font-sans-medium text-sm text-ink mb-2">{t("Type d'indisponibilité")}</Text>
@@ -498,7 +495,7 @@ export default function AvailabilityExceptions() {
                     {mode === 'period' || allDay ? (
                       <View className="mt-5">
                         <Text className="font-sans-medium text-sm text-ink mb-2">{t('Raison')}</Text>
-                        <TextInput
+                        <FormTextInput
                           value={reason}
                           onChangeText={setReason}
                           placeholder={t('Ex: Congé, Formation, Vacances...')}
@@ -510,7 +507,7 @@ export default function AvailabilityExceptions() {
                         />
                       </View>
                     ) : null}
-                  </ScrollView>
+                  </KeyboardForm>
 
                   <View className="flex-row px-5 pt-3 pb-8 border-t border-line">
                     <View className="flex-1 mr-2">
@@ -528,9 +525,7 @@ export default function AvailabilityExceptions() {
                   </View>
                 </>
               )}
-            </Pressable>
-          </Pressable>
-        </KeyboardAvoidingView>
+        </KeyboardSheet>
       </Modal>
     </SafeAreaView>
   );

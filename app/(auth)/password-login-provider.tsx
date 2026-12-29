@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, Field, ScreenTitle } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { BrandGlyph } from '@/components/BrandGlyph';
@@ -69,7 +70,7 @@ export default function PasswordLoginProvider() {
         <Text className="font-sans-bold text-lg text-ink">{t('Email et mot de passe')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 16 }} keyboardShouldPersistTaps="handled">
+      <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 16 }}>
         <View className="items-center mb-7">
           <View style={{ marginBottom: 8 }}>
             <BrandGlyph size={64} color={colors.accent} cameraColor={colors.bg} />
@@ -133,7 +134,7 @@ export default function PasswordLoginProvider() {
             {t("⏳ L'accès est activé après vérification de votre compte par l'administrateur.")}
           </Text>
         </View>
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }

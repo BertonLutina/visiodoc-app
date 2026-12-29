@@ -4,12 +4,12 @@ import {
   Image,
   Pressable,
   Text,
-  TextInput,
   TextInputProps,
   View,
   ViewProps,
 } from 'react-native';
 import { Check, AlertCircle, Eye, EyeOff } from 'lucide-react-native';
+import { FormTextInput } from '@/components/KeyboardForm';
 import { colors } from '@/theme/colors';
 import { useT } from '@/i18n';
 
@@ -175,6 +175,7 @@ export function Field({
   hint,
   secureTextEntry,
   className = '',
+  style,
   ...rest
 }: TextInputProps & { label?: string; error?: string; valid?: boolean; hint?: string; className?: string }) {
   const borderColor = error ? colors.danger : colors.line;
@@ -182,20 +183,25 @@ export function Field({
   const [show, setShow] = React.useState(false);
   const t = useT();
   const hasTrailing = isPassword || valid || (!!error && !isPassword);
+  const multiline = !!rest.multiline;
   return (
     <View className={`mb-4 ${className}`}>
       {label ? <Text className="text-sm font-sans-semibold text-ink mb-2">{label}</Text> : null}
-      <View className="flex-row items-center">
-        <TextInput
+      <View className={`flex-row ${multiline ? 'items-start' : 'items-center'}`}>
+        <FormTextInput
           placeholderTextColor={colors.muted}
           secureTextEntry={isPassword ? !show : undefined}
           className="flex-1 rounded-2xl px-4 py-3.5 text-base text-ink bg-surface"
-          style={{
-            borderWidth: 1,
-            borderColor,
-            fontFamily: 'Mulish_400Regular',
-            paddingRight: hasTrailing ? 48 : undefined,
-          }}
+          style={[
+            {
+              borderWidth: 1,
+              borderColor,
+              fontFamily: 'Mulish_400Regular',
+              paddingRight: hasTrailing ? 48 : undefined,
+            },
+            multiline ? { minHeight: 120, paddingTop: 14 } : null,
+            style,
+          ]}
           {...rest}
         />
         {isPassword ? (

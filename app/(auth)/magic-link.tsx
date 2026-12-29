@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, MailCheck } from 'lucide-react-native';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, Field, ScreenTitle } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { magicLinkCooldownRemaining, magicLinkErrorMessage } from '@/services/magicLink';
@@ -62,7 +63,7 @@ export default function MagicLinkLogin() {
         <Text className="font-sans-bold text-lg text-ink">{t('Connexion sans mot de passe')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 24 }} keyboardShouldPersistTaps="handled">
+      <KeyboardForm contentContainerStyle={{ padding: 24, paddingTop: 24 }}>
         <View className="items-center mb-8">
           <View className="w-14 h-14 rounded-3xl items-center justify-center mb-4 bg-primary-50">
             <MailCheck color={tint} size={28} />
@@ -127,7 +128,7 @@ export default function MagicLinkLogin() {
             </Pressable>
           </>
         )}
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }
